@@ -71,7 +71,7 @@ GIT_BOT_EMAIL=cognitest-bot@noreply.local
 docker compose run --rm api python -m app.scripts.bootstrap_artifacts_repo
 ```
 The script is idempotent: each step is skipped if it is already done. It:
-1. Pushes the contents of `artifacts-repo-template/` (Playwright-BDD scaffold, `common/`, `README.md`, `CODEOWNERS`, `.gitlab/merge_request_templates/agent-step.md`) as the first commit on `main`.
+1. Pushes the contents of `backend/artifacts_template/` (Playwright-BDD scaffold, `common/`, `README.md`, `CODEOWNERS`, `.gitlab/merge_request_templates/agent-step.md`) as the first commit on `main`.
 2. Protects `main`: *allowed to push*: no one; *allowed to merge*: Maintainers.
 3. Sets the project's MR settings: merge method **merge commit**, *delete source branch* on by default, and *all threads must be resolved* **off**, because Cognitest's own comments must not block merges.
 4. Creates the webhook: URL `http://api:8000/api/webhooks/gitlab`, secret `GITLAB_WEBHOOK_SECRET`, trigger **Merge request events** only.

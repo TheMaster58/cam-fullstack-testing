@@ -54,8 +54,9 @@ flowchart LR
 
 - **API (FastAPI):** auth, configuration, starts runs, review actions, GitLab webhook, SSE, internal token endpoint, artifact serving.
 - **One worker image** (`mcr.microsoft.com/playwright` + Python + git + the scaffold's `node_modules`). It runs as two services:
-  - `worker-agents`: arq queue `generate`, which runs **one pipeline step per job**.
-  - `worker-tests`: arq queue `execute`.
+  - `worker-agents`: takes `generate` jobs, which run **one pipeline step per job**.
+  - `worker-tests`: takes `execute` jobs.
+- **Job queue:** a `jobs` table in Postgres (`FOR UPDATE SKIP LOCKED`). A job is created in the same transaction as the state change that needs it, so a run can never wait for a job that was lost. Redis holds only sessions, cached tokens and live events.
 - **Repo cache:** each worker keeps a bare mirror of `cognitest-artifacts` (`/data/repo-cache`). For each job it runs `git fetch`, then `git worktree add <workdir> <sha>`, so jobs never do a full clone.
 - **Git provider layer** (`app/git_host/`): a small `GitHost` interface with a `GitLabHost` implementation (python-gitlab) and an in-memory `FakeGitHost` for automated tests. Nothing else in the app calls GitLab directly, which makes the move to enterprise GitLab a configuration change (see the GitLab setup doc).
 
@@ -63,33 +64,32 @@ flowchart LR
 
 ## 4. Cognitest repo layout
 
+One Git repo (monorepo) with a `backend` and a `frontend` folder. Each has its own dependencies, tests and Docker image.
 ```
 cognitest/
-├── docker-compose.yml          # postgres, redis, api, worker-agents, worker-tests, web
-│                               # + profile "gitlab": local GitLab CE for development
-├── docker/worker.Dockerfile
-├── docs/GITLAB_SETUP.md        # local GitLab CE setup + moving to enterprise GitLab
+├── docker-compose.yml              # postgres, redis, api, worker-agents, worker-tests, web
+│                                   # + profile "gitlab": local GitLab CE for development
+├── .github/workflows/ci.yml        # backend and frontend jobs
+├── docs/GITLAB_SETUP.md            # local GitLab CE setup + moving to enterprise GitLab
 ├── backend/
-│   ├── pyproject.toml          # fastapi, arq, redis, httpx, python-gitlab, copilot-agent-manager @ git+...
-│   ├── alembic.ini + migrations/
-│   └── app/
-│       ├── main.py, config.py, db.py, models.py
-│       ├── auth/               # GitHub OAuth, sessions, deps
-│       ├── git_host/
-│       │   ├── base.py         # GitHost protocol + MR dataclasses
-│       │   ├── gitlab.py       # GitLabHost (python-gitlab)
-│       │   ├── fake.py         # FakeGitHost (tests only)
-│       │   └── repo.py         # local git: mirror, worktree, commit, push (git CLI)
-│       ├── routers/            # auth, cam config routers, products, services, environments,
-│       │                       # suites, runs, steps (review), webhooks, internal, artifacts
-│       ├── orchestrator.py     # generate-run state machine (§7)
-│       ├── tokens.py           # Redis token cache
-│       ├── tools.py            # @cam.tool call_api, run_playwright
-│       ├── playwright_runner.py
-│       ├── worker.py           # arq: run_generate_step, execute_run, poll_open_mrs (cron), cleanup (cron)
-│       └── scripts/bootstrap_artifacts_repo.py   # seeds cognitest-artifacts with the scaffold, MR template, settings
-├── artifacts-repo-template/    # initial contents pushed to cognitest-artifacts by the bootstrap script
+│   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, python-gitlab, copilot-agent-manager @ git+...
+│   ├── Dockerfile                  # targets: api, worker
+│   ├── alembic.ini  migrations/
+│   ├── artifacts_template/         # initial contents of cognitest-artifacts (pushed by the bootstrap script)
+│   ├── app/
+│   │   ├── main.py, config.py, db.py, models.py
+│   │   ├── auth/                   # GitHub OAuth, sessions, roles
+│   │   ├── git_host/               # base.py, gitlab.py, fake.py, repo.py (local git)
+│   │   ├── routers/                # one file per area of §13
+│   │   ├── jobs.py, worker.py      # job table and worker loop
+│   │   ├── orchestrator.py         # generate-run state machine (§7)
+│   │   ├── generate.py, execute.py # what the two kinds of job do
+│   │   ├── playwright_runner.py, tokens.py, tools.py, events.py
+│   │   └── scripts/                # bootstrap_artifacts_repo, seed, openapi
+│   └── tests/
 └── frontend/
+    ├── package.json  Dockerfile  nginx.conf
+    └── src/                        # api/ (generated types), components/, pages/
 ```
 
 **`GitHost` interface** (all that the rest of the app needs):
@@ -101,7 +101,8 @@ class GitHost(Protocol):
     async def mr_diff(self, iid) -> list[FileDiff]
     async def mr_discussions(self, iid) -> list[Note] # unresolved comments, used as feedback
     async def comment(self, iid, body) -> None
-    async def merge(self, iid, message) -> MR
+    async def merge(self, iid, message, sha) -> MR   # fails if the branch moved since the reviewer looked
+    async def set_draft(self, iid, draft) -> None    # drafts cannot be merged
     async def close(self, iid) -> None
     async def rebase(self, iid) -> None
     def verify_webhook(self, headers, body) -> WebhookEvent | None
@@ -131,7 +132,7 @@ erDiagram
 **In the UI:** an *Environments* page manages the global list. A product's *Services* tab shows a grid of **services × environments**, where each cell holds the URL, auth settings and credentials (picked from secrets) plus a *Test connection* button.
 
 **At run time:** the user picks an environment (the suite has a default). Cognitest resolves every service of the product for that environment and passes the result to Playwright as `COGNITEST_ENV` and `services.json` (names → base URLs, with no secrets). Gherkin stays environment-independent:
-`Given I am authenticated to "orders-api"` resolves to the orders-api URL and token **of the selected environment**. Generate runs also take an environment, which the agents use when exploring the app or API (default `qa`).
+`Given I am authenticated to "orders-api"` resolves to the orders-api URL and token **of the selected environment**. Generate runs also take an environment, which the agents use when exploring the app or API (default `qa`). Production environments are not allowed there.
 
 ---
 
@@ -190,7 +191,7 @@ cognitest-artifacts/
 - Step branch: `cognitest/r<run_id>/<NN>-<agent>`, created from the **current `main`**, which already contains the merged output of the previous step.
 - MR title: `[Cognitest] orders-smoke · step 2/3 bdd-writer · run #142`. Labels: `cognitest`, `product::orders`, `step::bdd-writer`.
 - The MR description comes from `agent-step.md`: agent summary (`output.md`), changed files, `bddgen` and `run_playwright` results, prompt versions, environment, a link to the step in Cognitest, and *how to review* instructions.
-- A re-run after feedback **force-pushes a new commit to the same branch**, so the MR, its discussion and its review history stay in one place.
+- A re-run after feedback **adds a commit to the same branch**: the agent continues from its earlier work and the reviewer's edits, and the MR, its discussion and its review history stay in one place. Only *Re-run on latest main* starts over and force-pushes.
 - `main` is protected: no direct pushes and merges only through MRs. Execute runs always use a commit on `main`.
 
 ---
@@ -214,10 +215,10 @@ stateDiagram-v2
 ```
 
 **Step job (`run_generate_step(run_id, position)`)**
-1. Fetch the mirror and create a worktree at `origin/main`, then check out the step branch (reset to main).
+1. Fetch the mirror and create a worktree at `origin/main`, on a new step branch. For a re-run with feedback, use the existing step branch instead, so the agent improves its earlier work.
 2. Call `cam.run_step(...)` with `input` = suite spec + user instructions, `previous_output` = the previous step's `output.md`, `feedback` (for a re-run), the environment, and the run's `extras`.
 3. Write `run.yaml`, `step.yaml` and `output.md` into the step folder, then apply the rules in §6.
-4. Commit as **Cognitest Bot** (with a `Triggered-by: <github login>` trailer), push the branch (force-push on a re-run), then open or update the MR.
+4. Commit as **Cognitest Bot** (with a `Triggered-by: <github login>` trailer), push the branch, then open or update the MR. While a re-run is in progress the MR is a **draft**, so nobody can merge it in GitLab by mistake.
 5. Set step `in_review` and the run `awaiting_review`, and notify the triggering user (in-app; email or Slack later).
 
 The worker is **not blocked** while a review is pending. Review can take hours, so the run state lives only in Postgres and the step job ends after pushing.
@@ -230,21 +231,21 @@ The worker is **not blocked** while a review is pending. Review can take hours, 
   - comments from GitLab and from Cognitest, side by side
 - What the reviewer can do:
   - **Comment:** posted as a note on the MR.
-  - **Approve & merge:** Cognitest merges the MR with the bot token. The merge message records `Reviewed-by: <github login> (via Cognitest)`.
+  - **Approve & merge:** Cognitest merges exactly the commit the reviewer saw, with the bot token. The merge message records `Reviewed-by: <github login> (via Cognitest)`.
   - **Request changes:** feedback text, plus optionally the unresolved MR discussions, is posted to the MR, and step N is re-run with `feedback`.
   - **Edit directly:** a small Monaco editor commits a fix to the same branch, which is useful for small tweaks. The commit author is the bot, with a `Co-authored-by` trailer for the reviewer's GitHub login.
   - **Reject:** closes the MR and stops the run.
 
 **Reviewing in GitLab:** the reviewer opens the MR link and reviews and merges there as usual.
 - **Webhook** `POST /api/webhooks/gitlab` (verified with `X-Gitlab-Token`): merge request events with `action=merge` advance the run; `action=close` marks it rejected.
-- A **poller** (arq cron, every 60s) checks every open Cognitest MR as a fallback for when webhooks cannot reach Cognitest (a common situation with enterprise GitLab). Both paths use the same idempotent `orchestrator.on_mr_state(...)`.
+- A **poller** (in `worker-agents`, every 60s) checks every open Cognitest MR as a fallback for when webhooks cannot reach Cognitest (a common situation with enterprise GitLab). Both paths use the same idempotent `orchestrator.on_mr_state(...)`.
 - To request changes from GitLab: leave comments on the MR and click **Re-run with MR comments** in Cognitest. It collects the unresolved discussions as `feedback`.
 
 **After a merge:** step N+1 is queued automatically. If step N was the last step, the run is `completed`, and the user can choose **Run tests now** (an execute run at the merge SHA in the chosen environment).
 
 **Conflicts:** if `main` has moved and the MR conflicts (because two runs touched the same files), the step view shows it with two options: **Rebase** (GitLab rebase API) or **Re-run on latest main**.
 
-**Gate configuration:** the gate is CAM's `requires_approval` flag for each pipeline step. Cognitest's seed pipelines set it on every step, as requested. An admin can turn it off for a step, for example a formatting step, and that step then shares the next step's MR.
+**Gate configuration:** the gate is CAM's `requires_approval` flag for each pipeline step. Cognitest's seed pipelines set it on every step, as requested. An admin can turn it off for a step, for example a formatting step, and that step then shares the next step's MR: the same job runs both steps on one branch. The last step always ends with an MR.
 
 ---
 
@@ -304,6 +305,8 @@ Feature: Orders API
 | 2 | `bdd-writer`: writes features, steps and test data; runs and fixes them | builtin file tools (no shell), `call_api`, Playwright MCP, `run_playwright`; skills `bdd-style-guide`, `api-steps-catalog`, `playwright-locators`; sub-agent `ui-explorer` |
 | 3 | `test-reviewer`: checks quality, tags, use of common steps, assertions; makes small fixes | builtin file tools, `run_playwright` |
 
+**Agent-written test code runs before anyone has reviewed it** (`run_playwright`). It therefore runs as a separate unprivileged user, with an allow-list of environment variables: no database URL, encryption key, GitLab token or GitHub token.
+
 ---
 
 ## 9. Execute run (Playwright runs tests and results are stored)
@@ -324,7 +327,7 @@ Feature: Orders API
 **Decision:** auth lives in **Cognitest**, not CAM. CAM only receives a `token_provider`.
 
 1. `GET /auth/login` redirects to GitHub `/login/oauth/authorize` with scopes `read:user user:email read:org` and a `state` value kept in Redis.
-2. `GET /auth/callback` checks `state`, exchanges the code for a `gho_…` user token, reads `/user`, and checks `ALLOWED_GITHUB_ORG` membership.
+2. `GET /auth/callback` checks `state`, exchanges the code for a `gho_…` user token, reads `/user`, and checks `ALLOWED_GITHUB_ORG` membership. If no organization is configured, only `ADMIN_GITHUB_LOGINS` can sign in.
 3. It upserts `users`, stores the token encrypted (CAM's Fernet key) and creates a Redis session behind an `HttpOnly; Secure; SameSite=Lax` cookie (8h sliding).
 4. Roles:
    - **`admin`:** environments, services/credentials, agents and all CAM config, pipelines.
@@ -385,6 +388,7 @@ sequenceDiagram
 | `run_steps` | `id, run_id, position, agent_name, attempt, status (queued\|running\|in_review\|merged\|failed\|rejected), branch, mr_iid, mr_url, head_sha, merge_sha, output_md, feedback, prompt_version_ids jsonb, changed_files jsonb, reviewed_by, reviewed_via (cognitest\|gitlab), started_at, finished_at`, with `unique(run_id, position)` |
 | `test_results` | `id, run_id, project, feature_path, feature_name, scenario_name, tags[], status, duration_ms, retries, failed_step, error_message, attachments jsonb` |
 | `run_events` | `id, run_id, step_id (nullable), seq, type, agent, payload jsonb, created_at` |
+| `jobs` | `id, kind (generate\|execute), run_id, step_id (nullable), status (queued\|running\|done\|failed\|lost), claimed_by, heartbeat_at, error, created_at` |
 
 Test code is **not** stored in Postgres: Git is the source of truth. Postgres keeps run and step state, MR references and execution results.
 
@@ -436,18 +440,20 @@ These options are covered in detail in [docs/GITLAB_SETUP.md](docs/GITLAB_SETUP.
 ---
 
 ## 17. Milestones
+The phases, their order and their tests are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
 1. **Foundation:** compose (Postgres, Redis, local GitLab CE profile), worker image, backend skeleton, CAM from Git, migrations, GitHub OAuth, React shell.
 2. **Environments + artifacts repo + execute runs:**
    - environments, products, services × environments UI
    - `bootstrap_artifacts_repo` (scaffold, common steps, MR template, protected `main`, webhook)
-   - repo cache/worktrees, `tokens.py` + internal endpoint, `playwright_runner`, results, artifacts
+   - `GitHost` (GitLab + fake), repo cache/worktrees, `tokens.py` + internal endpoint, `playwright_runner`, results, artifacts
    - *Hand-written features in GitLab can be run against any environment at this point.*
 3. **Configuration UI:** CAM config pages, including the *requires approval* toggle.
-4. **Generate runs with MR gates:** `GitHost` (GitLab + fake), orchestrator state machine, step job, rules check, MR creation, webhook + poller, review UI (comment / merge / request changes / edit / reject / rebase), seed pipeline and skills, `call_api`, `run_playwright`, Playwright MCP.
+4. **Generate runs with MR gates:** orchestrator state machine, step job, rules check, MR creation, webhook + poller, review UI (comment / merge / request changes / edit / reject / rebase), seed pipeline and skills, `call_api`, `run_playwright`, Playwright MCP.
 5. **Hardening:** cancellation, concurrency, redaction, conflict handling, notifications, retention, trends, contract tests against GitLab CE, and a rehearsal of the enterprise move (GitLab setup doc).
 
 ## 18. Open items to confirm
-- Copilot SDK OAuth scopes for `gho_` tokens, and whether the org must approve the OAuth app.
+- Whether the org must approve the OAuth app. (Confirmed with CAM: a `gho_` token with the scopes in §10 can run Copilot sessions.)
 - Enterprise GitLab: whether **project access tokens** are allowed (otherwise a service account or a group token); whether **approval rules** are enforced (then Cognitest's *Approve & merge* must wait for human approvals in GitLab, since the bot cannot approve its own MR); and whether GitLab can reach Cognitest's webhook URL (otherwise the poller is the fallback).
 - Whether a GitLab CI job in `cognitest-artifacts` should also run the tests on merge (the repo layout already supports it).
 - Network reach from the workers to every environment, especially UAT.
