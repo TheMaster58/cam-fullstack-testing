@@ -6,6 +6,12 @@ import { type createBrowserRouter, type RouteObject, RouterProvider } from "reac
 import { createQueryClient } from "./auth";
 import { Layout } from "./components/Layout";
 import { RequireRole } from "./components/RequireRole";
+import { AgentPage, Agents } from "./pages/configuration/Agents";
+import { PromptPage, Prompts } from "./pages/configuration/Prompts";
+import { SkillPage, Skills } from "./pages/configuration/Skills";
+import { ScriptPage, Scripts } from "./pages/configuration/Scripts";
+import { McpServerPage, McpServers } from "./pages/configuration/McpServers";
+import { PipelinePage, Pipelines } from "./pages/configuration/Pipelines";
 import { Environments } from "./pages/Environments";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
@@ -28,6 +34,18 @@ export const routes: RouteObject[] = [
       { path: "/runs", element: <Runs /> },
       { path: "/runs/:id", element: <Run /> },
       { path: "/environments", element: <Environments /> },
+      { path: "/agents", element: <Agents /> },
+      { path: "/agents/:id", element: <AgentPage /> },
+      { path: "/prompts", element: <Prompts /> },
+      { path: "/prompts/:id", element: <PromptPage /> },
+      { path: "/skills", element: <Skills /> },
+      { path: "/skills/:id", element: <SkillPage /> },
+      { path: "/scripts", element: <Scripts /> },
+      { path: "/scripts/:id", element: <ScriptPage /> },
+      { path: "/mcp-servers", element: <McpServers /> },
+      { path: "/mcp-servers/:id", element: <McpServerPage /> },
+      { path: "/pipelines", element: <Pipelines /> },
+      { path: "/pipelines/:id", element: <PipelinePage /> },
       {
         path: "/secrets",
         element: (

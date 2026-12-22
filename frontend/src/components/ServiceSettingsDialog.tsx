@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, call, type Environment, type Service, type ServiceSettings } from "../api/client";
 import { secretsQuery, servicesQuery } from "../queries";
+import { parseVariables, showVariables } from "../variables";
 import { ErrorMessage } from "./ErrorMessage";
 import { FormDialog, scrollHere, text } from "./FormDialog";
 
@@ -130,9 +131,7 @@ export function ServiceSettingsDialog({ productId, service, environment, onClose
           (auth === "ui_login" ? "Needs UI_USER and UI_PASSWORD. " : "") +
           "One NAME=value per line. For a secret: UI_PASSWORD=${secret:NAME}"
         }
-        defaultValue={Object.entries(settings?.env ?? {})
-          .map(([name, value]) => `${name}=${value}`)
-          .join("\n")}
+        defaultValue={showVariables(settings?.env)}
         autosize
         minRows={2}
       />
@@ -163,17 +162,4 @@ function toSettings(fields: FormData): ServiceSettings {
     env: parseVariables(text(fields, "env") ?? ""),
     enabled: fields.has("enabled"),
   };
-}
-
-function parseVariables(lines: string): Record<string, string> {
-  const variables: Record<string, string> = {};
-  for (const line of lines.split("\n").map((l) => l.trim())) {
-    if (!line) continue;
-    const split = line.indexOf("=");
-    const name = line.slice(0, Math.max(split, 0)).trim();
-    if (!name) throw new Error(`“${line}” must look like NAME=value`);
-    if (name in variables) throw new Error(`${name} is there twice`);
-    variables[name] = line.slice(split + 1).trim();
-  }
-  return variables;
 }

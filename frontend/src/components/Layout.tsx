@@ -14,12 +14,18 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
+  IconBook,
+  IconCode,
   IconHome,
   IconKey,
   IconLogout,
+  IconMessage,
   IconPackage,
   IconPlayerPlay,
+  IconPlug,
+  IconRobot,
   IconServer,
+  IconTimeline,
   IconUsers,
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +39,12 @@ const PAGES: { path: string; label: string; icon: typeof IconHome; role: Role }[
   { path: "/products", label: "Products", icon: IconPackage, role: "viewer" },
   { path: "/runs", label: "Runs", icon: IconPlayerPlay, role: "viewer" },
   { path: "/environments", label: "Environments", icon: IconServer, role: "viewer" },
+  { path: "/pipelines", label: "Pipelines", icon: IconTimeline, role: "viewer" },
+  { path: "/agents", label: "Agents", icon: IconRobot, role: "viewer" },
+  { path: "/prompts", label: "Prompts", icon: IconMessage, role: "viewer" },
+  { path: "/skills", label: "Skills", icon: IconBook, role: "viewer" },
+  { path: "/scripts", label: "Scripts", icon: IconCode, role: "viewer" },
+  { path: "/mcp-servers", label: "MCP servers", icon: IconPlug, role: "viewer" },
   { path: "/secrets", label: "Secrets", icon: IconKey, role: "admin" },
   { path: "/users", label: "Users", icon: IconUsers, role: "admin" },
 ];
@@ -86,7 +98,7 @@ export function Layout() {
           <UserMenu user={me} />
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="xs">
+      <AppShell.Navbar p="xs" style={{ overflowY: "auto" }}>
         {PAGES.filter((page) => includesRole(me, page.role)).map(({ path, label, icon: Icon }) => (
           <NavLink
             key={path}

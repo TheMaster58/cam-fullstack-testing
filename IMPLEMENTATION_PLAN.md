@@ -22,7 +22,7 @@
 | 9 ✅ | Execute runs | 2 |
 | 10 ✅ | Suites and run pages: **hand-written tests run from the UI** | 2 |
 | 11 ✅ | Agent configuration API | 3 Configuration |
-| 12 | Agent configuration pages | 3 |
+| 12 ✅ | Agent configuration pages | 3 |
 | 13 | Agent tools and the seed pipeline | 4 Generate |
 | 14 | Orchestrator and step job | 4 |
 | 15 | Review API, webhook and poller | 4 |
@@ -414,11 +414,16 @@ class RepoSource:  async def newest() -> ArtifactsRepo
 
 **Goal:** the same in the browser: agents, prompts, skills, scripts, MCP servers, secrets, pipelines.
 
+**Files:** `src/pages/configuration/*`, `src/components/{EditorPage,ConfigList,CodeEditor,monaco}.tsx`, `src/{useEditor,useUnsaved,configuration}.ts(x)`, `backend/tests/e2e/{configuration.mjs,journeys.py}`
+
 **Rules**
 - The agent form groups tools by source (built-in, custom, per MCP server), with risky ones marked. Validation issues appear next to the form after saving.
 - Prompts: Monaco editor, version list, comparison of two versions, *Activate*.
 - Pipelines: reorder steps, *requires approval* per step, on for new steps.
 - Leaving a page with unsaved changes asks first.
+- Every form is based on the version that it loaded. After a 409, what was typed stays until the person loads the current version.
+- Everybody can open the pages; only admins can change something.
+- Monaco is part of the build (nothing from a CDN; its worker is a file, because the security policy forbids `blob:`), and only the pages with an editor load it. It always saves line ends as `\n`, also on Windows. `CodeEditor` is reused in Phase 16.
 
 **Tests:** Vitest for the forms, including a 409 and validation issues · end-to-end: create a prompt, an agent and a pipeline.
 

@@ -13,3 +13,6 @@ window.ResizeObserver = class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView = () => {};
+
+// The real editor needs a browser. The end-to-end test uses it.
+vi.mock("../components/monaco", () => import("./fakeMonaco"));

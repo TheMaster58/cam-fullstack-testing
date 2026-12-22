@@ -8,7 +8,10 @@ export const ada: User = { id: "1", login: "ada", name: "Ada Lovelace", avatar_u
 export const bob: User = { id: "2", login: "bob", name: null, avatar_url: null, role: "viewer" };
 
 type Reply = { status?: number; body?: unknown };
-export type FakeApi = Record<string, Reply | ((body: unknown, query: URLSearchParams) => Reply)>;
+export type FakeApi = Record<
+  string,
+  Reply | ((body: unknown, query: URLSearchParams) => Reply | Promise<Reply>)
+>;
 
 export const error = (status: number, code: string, message: string): Reply => ({
   status,
@@ -18,16 +21,17 @@ export const signedOut = error(401, "not_signed_in", "Sign in first");
 
 /** Shows the real app at `path`. The keys of `api` look like "GET /api/me". Returns the calls it received. */
 export function renderApp(path: string, api: FakeApi) {
-  const calls: { call: string; body: unknown }[] = [];
+  const calls: { call: string; body: unknown; version?: string }[] = [];
   vi.stubGlobal("fetch", async (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
     const call = `${request.method} ${pathname}`;
     const text = await request.text();
     const body: unknown = text ? JSON.parse(text) : undefined;
-    calls.push({ call, body });
+    const version = request.headers.get("If-Match");
+    calls.push({ call, body, ...(version && { version }) });
     const entry = api[call];
     if (!entry) throw new Error(`The test has no answer for ${call}`);
-    const reply = typeof entry === "function" ? entry(body, searchParams) : entry;
+    const reply = typeof entry === "function" ? await entry(body, searchParams) : entry;
     if (reply.status === 204) return new Response(null, { status: 204 });
     return Response.json(reply.body, { status: reply.status ?? 200 });
   });
