@@ -13,7 +13,7 @@
 | 0 ✅ | Repo tooling, and trials of the riskiest assumptions | 1 Foundation |
 | 1 ✅ | Backend skeleton: settings, database, migrations, health | 1 |
 | 2 ✅ | GitHub login and roles | 1 |
-| 3 | Frontend shell | 1 |
+| 3 ✅ | Frontend shell | 1 |
 | 4 | Job queue, worker, Docker images, compose | 1 |
 | 5 | Environments, products and services | 2 Run tests |
 | 6 | Playwright-BDD template with the common API steps | 2 |
@@ -167,10 +167,10 @@ def require_role(role: Role)                  # 403; admin > qa > viewer
 **Files:** `frontend/{package.json,vite.config.ts}`, `src/{main,App}.tsx`, `src/api/{client.ts,schema.d.ts}`, `src/components/{Layout,RequireRole,ErrorMessage}.tsx`, `src/pages/{Login,Home}.tsx`, `backend/app/scripts/openapi.py`
 
 **Rules**
-- API types are generated: `npm run api` writes the OpenAPI schema and `schema.d.ts`. CI fails if they are out of date.
+- API types are generated: `npm run api` writes `openapi.json` and `schema.d.ts`. CI fails if they are out of date.
 - Vite forwards `/api` to `localhost:8000`, so the browser sees one origin and the login cookie works on both ports.
 - `client.ts` turns `{"error"}` responses into `ApiError(code, message)`. A 401 returns to the login page and remembers where you were.
-- Navigation shows only what your role allows; the backend still decides.
+- Navigation shows only what your role allows; the backend still decides. The first admin page is *Users*, where roles are changed.
 
 **Tests (Vitest, Testing Library):** signed out → login page · signed in → name and navigation · viewer sees no admin entries · an API error shows its message.
 
@@ -400,7 +400,7 @@ def parse_report(report: dict) -> list[TestResult]
 
 ## Phase 12: Configuration pages
 
-**Goal:** the same in the browser: agents, prompts, skills, scripts, MCP servers, secrets, pipelines, users.
+**Goal:** the same in the browser: agents, prompts, skills, scripts, MCP servers, secrets, pipelines.
 
 **Rules**
 - The agent form groups tools by source (built-in, custom, per MCP server), with risky ones marked. Validation issues appear next to the form after saving.
