@@ -214,6 +214,9 @@ class Run(TimestampMixin, Base):
     )
     suite_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("test_suites.id"), index=True)
     environment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("environments.id"), index=True)
+    pipeline_id: Mapped[uuid.UUID | None] = mapped_column(  # generate
+        ForeignKey(cam.models.Pipeline.id, ondelete="SET NULL"), index=True
+    )
     ref: Mapped[str | None] = mapped_column(Text)  # what was asked for, such as a branch
     commit_sha: Mapped[str | None] = mapped_column(String(40))  # what it was at that time
     totals: Mapped[dict[str, int] | None] = mapped_column(JSONB)  # execute: ResultStatus -> number

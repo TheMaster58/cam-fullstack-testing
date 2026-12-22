@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import cam
 import httpx
 from fastapi import APIRouter, Depends, FastAPI
 from redis.asyncio import Redis
@@ -14,23 +13,31 @@ from app.auth.crypto import TokenCipher
 from app.auth.deps import check_origin
 from app.auth.github import GitHubOAuth
 from app.auth.sessions import SessionStore
+from app.cam_setup import running_cam
 from app.config import Settings, get_settings
 from app.db import Database, migrate
 from app.errors import install_error_handlers
 from app.git_host.base import GitHost
 from app.git_host.source import RepoSource
 from app.routers import (
+    agents,
     auth,
     dashboard,
     environments,
     files,
     health,
     internal,
+    mcp_servers,
+    pipelines,
     products,
+    prompts,
     runs,
+    scripts,
     secrets,
     services,
+    skills,
     suites,
+    tools,
     users,
 )
 from app.tokens import RunKeys, Tokens
@@ -53,10 +60,10 @@ def create_app(
         app.state.db = Database(url)
         app.state.redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
         app.state.sessions = SessionStore(app.state.redis)
-        app.state.secrets = cam.DbSecretBackend(settings.cam_secret_key.get_secret_value())
         app.state.cipher = TokenCipher(settings.cam_secret_key.get_secret_value())
         try:
             async with (
+                running_cam(settings) as app.state.secrets,
                 httpx.AsyncClient(transport=github_transport, timeout=10) as http,
                 httpx.AsyncClient(transport=service_transport, timeout=10) as services_http,
                 httpx.AsyncClient(verify=settings.gitlab_verify(), timeout=30) as gitlab_http,
@@ -103,6 +110,13 @@ def create_app(
         suites,
         runs,
         dashboard,
+        agents,
+        prompts,
+        skills,
+        scripts,
+        mcp_servers,
+        tools,
+        pipelines,
     ):
         api.include_router(module.router)
     app.include_router(api)

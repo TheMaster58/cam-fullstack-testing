@@ -21,7 +21,7 @@
 | 8 ✅ | Token cache for the APIs under test | 2 |
 | 9 ✅ | Execute runs | 2 |
 | 10 ✅ | Suites and run pages: **hand-written tests run from the UI** | 2 |
-| 11 | Agent configuration API | 3 Configuration |
+| 11 ✅ | Agent configuration API | 3 Configuration |
 | 12 | Agent configuration pages | 3 |
 | 13 | Agent tools and the seed pipeline | 4 Generate |
 | 14 | Orchestrator and step job | 4 |
@@ -392,13 +392,14 @@ class RepoSource:  async def newest() -> ArtifactsRepo
 
 **Goal:** manage everything CAM stores (§13).
 
-**Files:** `app/routers/{agents,prompts,skills,mcp_servers,scripts,tools,pipelines}.py`, `app/cam_setup.py` (configures and shuts down CAM with the app)
+**Files:** `app/routers/{agents,prompts,skills,mcp_servers,scripts,tools,pipelines}.py`, `app/{cam_setup,discovery,mcp_wrapper,credentials}.py`, migration for `runs.pipeline_id`
 
 **Rules**
 - Admins edit; other roles can read. Script contents and MCP settings are visible to admins only.
 - `PUT /agents/{id}` replaces the agent with its tools, skills, scripts and sub-agents in one transaction, and returns CAM's validation issues. Saving an agent with problems is allowed; **running** it is not.
-- `PUT /pipelines/{id}` replaces the steps. While a run of that pipeline is active, changes are refused with 409, because runs refer to step positions.
-- Local (stdio) MCP servers always run through the wrapper that switches to `pwuser` and clears the environment, except for the server's own `env`.
+- `PUT /pipelines/{id}` replaces the steps. While a run of that pipeline is active, changes are refused with 409, because runs refer to step positions. Runs get a `pipeline_id` for this. `start_generate` (Phase 14) must insert the run **before** it reads the steps: the insert waits for a change that is being saved.
+- Local (stdio) MCP servers always run through the wrapper that switches to `pwuser` and clears the environment, except for the server's own `env`. They are stored as `mcp-wrapper NAMES COMMAND ARGS...`, because CAM takes the command from the database. Code that creates servers without the API (Phase 13) must use `mcp_wrapper.wrap`.
+- Tools are discovered by `worker-agents`, which the API asks through Redis: only its image has the local servers and `pwuser`.
 - A prompt is changed by adding a version; an old version can be activated again.
 - MCP servers: `POST /mcp-servers/{id}/discover`, and values that look like credentials are refused with a hint to use `${secret:NAME}`.
 - `shell` and `web.fetch` are marked as risky, with CAM's explanation.

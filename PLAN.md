@@ -385,7 +385,7 @@ sequenceDiagram
 | `users` | `id, github_id, login, name, avatar_url, token_ciphertext, role, gitlab_username (nullable), last_login_at` |
 | `environments`, `products`, `services`, `service_environments` | see §5 |
 | `test_suites` | `id, product_id, name, slug, kind (api\|ui\|mixed), tag_expression, default_environment_id, pipeline_id → cam_pipelines, spec text, destructive bool, created_by` |
-| `runs` | `id, kind (generate\|execute), suite_id, environment_id, triggered_by, status (queued\|running\|awaiting_review\|passed\|failed\|completed\|rejected\|error\|cancelled), commit_sha (execute), current_position (generate), runs_path (`products/<slug>/runs/<folder>`), totals jsonb, duration_ms, artifacts_path, summary, started_at, finished_at` |
+| `runs` | `id, kind (generate\|execute), suite_id, pipeline_id → cam_pipelines (generate), environment_id, triggered_by, status (queued\|running\|awaiting_review\|passed\|failed\|completed\|rejected\|error\|cancelled), commit_sha (execute), current_position (generate), runs_path (`products/<slug>/runs/<folder>`), totals jsonb, duration_ms, artifacts_path, summary, started_at, finished_at` |
 | `run_steps` | `id, run_id, position, agent_name, attempt, status (queued\|running\|in_review\|merged\|failed\|rejected), branch, mr_iid, mr_url, head_sha, merge_sha, output_md, feedback, prompt_version_ids jsonb, changed_files jsonb, reviewed_by, reviewed_via (app\|gitlab), started_at, finished_at`, with `unique(run_id, position)` |
 | `test_results` | `id, run_id, project, feature_path, feature_name, scenario_name, tags[], status, duration_ms, retries, failed_step, error_message, attachments jsonb` |
 | `run_events` | `id, run_id, step_id (nullable), seq, type, agent, payload jsonb, created_at` |
@@ -400,7 +400,7 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 | Area | Endpoints |
 |---|---|
 | Auth | `/auth/login`, `/auth/callback`, `/auth/logout`, `/me` |
-| CAM config | `/agents`, `/prompts`, `/skills`, `/mcp-servers`, `/tools`, `/scripts`, `/secrets`, `/pipelines` (unchanged; pipeline steps expose `requires_approval`) |
+| CAM config | `/agents`, `/prompts`, `/skills`, `/mcp-servers`, `/tools`, `/scripts`, `/secrets`, `/pipelines` (CRUD; every `PUT` replaces the whole object and needs `If-Match` with its `updated_at`), `POST /prompts/{id}/versions`, `POST /prompts/{id}/versions/{version_id}/activate`, `POST /mcp-servers/{id}/discover` |
 | Environments | CRUD `/environments`, `PUT /environments/order` |
 | Products & services | CRUD `/products`, `/products/{id}/services`, `PUT /services/{id}/environments/{env_id}`, `POST /services/{id}/environments/{env_id}/test`, `DELETE …/token-cache` |
 | Test code (read-only, via GitLab) | `GET /products/{id}/tree?ref=`, `GET /products/{id}/file?path=&ref=` |

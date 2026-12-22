@@ -33,6 +33,44 @@ def seen() -> Any:
     return json.loads(done.stdout.splitlines()[-1])
 
 
+def test_local_mcp_servers_run_without_our_rights() -> None:
+    """The image starts them with `mcp-wrapper`, which must not depend on the folder it is called in."""
+    show = (
+        "const fs = require('fs');"
+        "const can = (p) => { try { fs.readFileSync(p); return true } catch { return false } };"
+        "console.log(JSON.stringify({ user: process.getuid(), groups: process.getgroups(), env: process.env,"
+        " readable: ['/proc/1/environ', '/etc/shadow'].filter(can) }))"
+    )
+    done = subprocess.run(
+        [
+            *(
+                "docker",
+                "run",
+                "--rm",
+                "--init",
+                "-w",
+                "/tmp",
+                "-e",
+                "DATABASE_URL=top-secret",
+                "-e",
+                "GIVEN=1",
+            ),
+            *("--entrypoint", "mcp-wrapper", "cam-fullstack-testing-worker", "GIVEN", "node", "-e", show),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    seen = json.loads(done.stdout)
+    assert seen["user"] != 0 and 0 not in seen["groups"]
+    assert seen["readable"] == []
+    assert seen["env"].pop("GIVEN") == "1"
+    assert seen["env"]["HOME"] == "/home/pwuser"
+    assert "top-secret" not in str(seen["env"])
+
+
 def test_the_image_brings_the_packages(seen: Any) -> None:
     assert seen["installed"] is False
 

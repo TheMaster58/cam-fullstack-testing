@@ -21,6 +21,8 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 
+from app import discovery
+from app.cam_setup import running_cam
 from app.config import forget_secrets, get_settings
 from app.db import Database
 from app.errors import AppError
@@ -229,7 +231,12 @@ async def main(kind: JobKind) -> None:
             if kind == JobKind.execute:
                 executor = Executor(settings, db, redis, settings.gitlab(gitlab_http), http)
                 work[kind] = Work(executor.handle)
-            await run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
+            running = run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
+            if kind == JobKind.execute:
+                await running
+            else:
+                async with running_cam(settings) as secrets:
+                    await asyncio.gather(running, discovery.serve(db, redis, secrets, stop))
     finally:
         await redis.aclose()
         await db.dispose()

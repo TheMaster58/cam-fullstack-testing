@@ -37,6 +37,7 @@ RUN cd /tmp/packages && folder=/opt/node_modules/$(tr -d '\r' < package-lock.jso
 # The API reads the reports as user 10001. Tests, which run as pwuser, must not see those of other runs.
 RUN install -d -m 711 /data && install -d -g 10001 -m 2750 /artifacts
 COPY . .
+RUN chmod 755 app/mcp_wrapper.py && ln -s /app/app/mcp_wrapper.py /usr/local/bin/mcp-wrapper
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 \
     DATA_DIR=/data ARTIFACTS_DIR=/artifacts NODE_MODULES_DIR=/opt/node_modules
 # Runs as root, because it starts tests and MCP servers as the less privileged user `pwuser`.
