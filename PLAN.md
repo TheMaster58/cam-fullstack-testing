@@ -305,7 +305,7 @@ Feature: Orders API
 | 2 | `bdd-writer`: writes features, steps and test data; runs and fixes them | builtin file tools (no shell), `call_api`, Playwright MCP, `run_playwright`; skills `bdd-style-guide`, `api-steps-catalog`, `playwright-locators`; sub-agent `ui-explorer` |
 | 3 | `test-reviewer`: checks quality, tags, use of common steps, assertions; makes small fixes | builtin file tools, `run_playwright` |
 
-**Agent-written test code runs before anyone has reviewed it** (`run_playwright`). It therefore runs as a separate unprivileged user, with an allow-list of environment variables: no database URL, encryption key, GitLab token or GitHub token.
+**Agent-written test code runs before anyone has reviewed it** (`run_playwright`). It therefore runs as a separate unprivileged user, in a copy of the worktree without Git data, with an allow-list of environment variables: no database URL, encryption key, GitLab token or GitHub token. Local MCP servers get the same treatment, because Copilot would otherwise pass them the worker's whole environment ([trial notes](docs/trial-notes.md)).
 
 ---
 

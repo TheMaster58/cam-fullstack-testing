@@ -24,3 +24,5 @@ test-results/
 
 .DS_Store
 .idea/
+spikes/_out/
+.playwright-mcp/

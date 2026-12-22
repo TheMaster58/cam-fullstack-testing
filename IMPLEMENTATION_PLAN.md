@@ -10,7 +10,7 @@
 
 | Phase | Result | Milestone |
 |---|---|---|
-| 0 | Repo tooling, and trials of the riskiest assumptions | 1 Foundation |
+| 0 ✅ | Repo tooling, and trials of the riskiest assumptions | 1 Foundation |
 | 1 | Backend skeleton: settings, database, migrations, health | 1 |
 | 2 | GitHub login and roles | 1 |
 | 3 | Frontend shell | 1 |
@@ -89,7 +89,7 @@ Situations the design implies but that are easy to miss. Each has a test in the 
 | 3 | In the Playwright image, can a root process start Chromium tests as `pwuser`, and is `/proc/<parent>/environ` unreadable for them? | Run tests in a separate container |
 | 4 | Does the Playwright HTML report work when served with `Content-Security-Policy: sandbox allow-scripts`? | Offer it as a download only |
 
-- `.github/workflows/ci.yml` with `backend` and `frontend` jobs, each filled in when its folder gets code.
+**Result:** all four work, two of them with small changes. See [docs/trial-notes.md](docs/trial-notes.md). The CI workflow starts in Phase 1, when there is code to check.
 
 **Done when:** `docs/trial-notes.md` answers all four, and PLAN.md reflects any difference.
 
@@ -120,7 +120,7 @@ def create_app(settings: Settings) -> FastAPI
 
 **Tests:** a missing setting names the variable · migrating an empty database creates both sets of tables · migrating twice, and twice at once, is harmless · autogenerate finds no difference · health with Redis down gives 503 · unknown errors give a generic 500 without details.
 
-**Done when:** `uv run uvicorn app.main:app --factory` serves a healthy `/api/health`, and the backend CI job is green.
+**Done when:** `uv run uvicorn app.main:app --factory` serves a healthy `/api/health`, and `.github/workflows/ci.yml` runs a green `backend` job.
 
 ---
 
@@ -173,7 +173,7 @@ def require_role(role: Role)                  # 403; admin > qa > viewer
 
 **Tests (Vitest, Testing Library):** signed out → login page · signed in → name and navigation · viewer sees no admin entries · an API error shows its message.
 
-**Done when:** `npm run dev` lets you sign in, see your name and sign out; the frontend CI job is green.
+**Done when:** `npm run dev` lets you sign in, see your name and sign out; CI has a green `frontend` job.
 
 ---
 
@@ -203,10 +203,11 @@ async def stream(run_id, after: int) -> AsyncIterator[RunEvent]   # stored event
 - A job without a heartbeat for 60 s becomes `lost` and its run or step fails with "The worker stopped". It is **not** retried automatically: agent runs cost money, and a person can press Re-run.
 - On `SIGTERM` the worker takes no new jobs, cancels the running ones and records that.
 - `append_event` takes an advisory lock per run, so events become visible in order and the live view cannot skip one.
-- Worker image: Playwright image + Python + git + the backend + pinned `@playwright/mcp`. nginx serves the frontend and forwards `/api`, but not `/internal`.
+- The worker removes secret settings from `os.environ` before CAM starts, because Copilot passes its environment to every MCP server.
+- Worker image: Playwright image + Python + git + the backend + pinned `@playwright/mcp` + the Copilot runtime (`python -m copilot download-runtime`). nginx serves the frontend and forwards `/api`, but not `/internal`.
 - Published ports are bound to `127.0.0.1`: web `8088` (8080 is taken by Jenkins on this machine), API `8000`.
 
-**Tests:** two workers never get the same job · a rolled-back transaction leaves no job · **a worker killed mid-job → `lost`, run failed, message set** · cancel reaches a running handler within 10 s · a handler error marks the job failed and the worker goes on · event stream resumes from `Last-Event-ID` without gaps or repeats.
+**Tests:** secret settings are gone from `os.environ` once the worker runs · two workers never get the same job · a rolled-back transaction leaves no job · **a worker killed mid-job → `lost`, run failed, message set** · cancel reaches a running handler within 10 s · a handler error marks the job failed and the worker goes on · event stream resumes from `Last-Event-ID` without gaps or repeats.
 
 **Done when:** `docker compose up --build` shows a healthy app at `http://localhost:8088`, and a test job runs in `worker-tests`.
 
@@ -342,13 +343,13 @@ def parse_report(report: dict) -> list[TestResult]
 ```
 
 **Rules**
-- **Test processes run as `pwuser` and get only listed variables.** No inherited environment.
+- **Test processes run as `pwuser` and get only listed variables**, in a copy of the worktree without `.git`. No inherited environment.
 - `node_modules` is cached per lockfile hash. If the lockfile matches the worker image, nothing is installed.
 - Cancel and timeout end the whole process tree and keep the results so far.
 - Status: `passed`; `failed` if a test failed; `error` if the tests could not run, for example when `bddgen` fails, with the end of the log. A tag expression that matches no tests is an `error`, not a pass.
 - Secret values are replaced by `***` in logs, error messages and stored results.
 - Destructive suites are refused on production environments, both when the run is created and when it starts.
-- Artifacts: only files below the run's folder (no links out of it), `nosniff`, the HTML report sandboxed, everything else as a download.
+- Artifacts: only files below the run's folder (no links out of it), `nosniff`, the HTML report sandboxed with an in-memory `localStorage` added (trial notes, 4), everything else as a download.
 
 **Tests:** passed, failed, flaky, skipped · scenario outlines · `bddgen` error · no matching tests · cancel · timeout · **a test that reads `process.env` and `/proc` finds no CAM Fullstack Testing secret** (in the worker image) · redaction · path traversal · destructive on production.
 
@@ -385,6 +386,7 @@ def parse_report(report: dict) -> list[TestResult]
 - Admins edit; other roles can read. Script contents and MCP settings are visible to admins only.
 - `PUT /agents/{id}` replaces the agent with its tools, skills, scripts and sub-agents in one transaction, and returns CAM's validation issues. Saving an agent with problems is allowed; **running** it is not.
 - `PUT /pipelines/{id}` replaces the steps. While a run of that pipeline is active, changes are refused with 409, because runs refer to step positions.
+- Local (stdio) MCP servers always run through the wrapper that switches to `pwuser` and clears the environment, except for the server's own `env`.
 - A prompt is changed by adding a version; an old version can be activated again.
 - MCP servers: `POST /mcp-servers/{id}/discover`, and values that look like credentials are refused with a hint to use `${secret:NAME}`.
 - `shell` and `web.fetch` are marked as risky, with CAM's explanation.
@@ -431,6 +433,7 @@ class RunExtras(TypedDict): db; run_id; step_id; product_slug; environment_id; s
 **Rules**
 - `call_api` takes a **service name and a path**, not a URL, and refuses to leave that service, also after redirects. Agents cannot set `Authorization`.
 - Both tools remove secret values and tokens from what the agent sees.
+- Playwright MCP runs with the options in the trial notes. Agents that use it also need `files.read`, because snapshots may be files.
 - The browser session for Playwright MCP is prepared before the step with the product's `login.ts`, in `private_dir` outside the agent's working folder. If there is no `login.ts`, the agent is told to write it first.
 - Seeding never overwrites something an admin changed: it reports the difference.
 

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "devDependencies": { "@playwright/test": "1.66.1", "playwright-bdd": "10.0.0" }
+}
