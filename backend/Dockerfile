@@ -8,6 +8,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache
 
 FROM python:3.12-slim-bookworm AS api
+RUN apt-get update -qq && apt-get install -qqy --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 app
 COPY --from=api-deps /opt/venv /opt/venv
 WORKDIR /app

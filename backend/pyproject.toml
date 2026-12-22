@@ -52,7 +52,7 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "migrations/versions/*" = ["E501", "W291"]  # generated
-"tests/*" = ["ASYNC240"]  # small files, nothing else is waiting
+"tests/*" = ["ASYNC212", "ASYNC221", "ASYNC240"]  # short, and nothing else is waiting
 
 [tool.mypy]
 strict = true

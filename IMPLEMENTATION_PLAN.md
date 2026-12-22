@@ -17,7 +17,7 @@
 | 4 ✅ | Job queue, worker, Docker images, compose | 1 |
 | 5 ✅ | Environments, products and services | 2 Run tests |
 | 6 ✅ | Playwright-BDD template with the common API steps | 2 |
-| 7 | Git: local worktrees, GitLab, bootstrap script | 2 |
+| 7 ✅ | Git: local worktrees, GitLab, bootstrap script | 2 |
 | 8 | Token cache for the APIs under test | 2 |
 | 9 | Execute runs | 2 |
 | 10 | Suites and run pages: **hand-written tests run from the UI** | 2 |
@@ -36,7 +36,7 @@
 
 | Topic | Decision |
 |---|---|
-| Backend | Python 3.12, `uv`, FastAPI, SQLAlchemy 2 async + asyncpg, Alembic, pydantic-settings, httpx, `redis`, python-gitlab |
+| Backend | Python 3.12, `uv`, FastAPI, SQLAlchemy 2 async + asyncpg, Alembic, pydantic-settings, httpx, `redis` |
 | CAM | `copilot-agent-manager @ git+https://github.com/TheMaster58/cam.git@v0.1.0`. Only its public API (`cam.__all__`, `cam.testing`). Something missing is fixed in CAM and released there |
 | Frontend | Node 24, React 19, TypeScript 5 (required by `openapi-typescript`), Vite, React Router, TanStack Query, **Mantine** for components |
 | Tests under test | `@playwright/test`, `playwright-bdd`, `@playwright/mcp`: exact versions. The worker image tag matches the `@playwright/test` version |
@@ -292,7 +292,7 @@ class Worktree:
 - The GitLab token is passed to `git` through an environment-based credential helper: it is not in URLs, `.git/config` or process arguments.
 - Arguments from users or agents never start with `-`: refs are checked with `git check-ref-format` and paths follow `--`.
 - Worktrees are always removed, and leftovers of dead workers are pruned at start.
-- python-gitlab is synchronous, so `GitLabHost` calls it in threads, with timeouts. GitLab errors become `GitHostError` without the token.
+- `GitLabHost` calls the REST API with `httpx`, like the GitHub login, so python-gitlab is not needed. GitLab works out many things in the background (new commits, conflicts, deleted branches); `GitLabHost` waits for them.
 - The bootstrap script follows GITLAB_SETUP.md A5 and can be repeated safely.
 
 **Tests:** `FakeGitHost` and `GitLabHost` pass the **same** contract tests (the latter with `-m gitlab`): open, diff, discussions, comment, draft, merge, merge with an old `sha` refused, close, rebase, conflict, webhook signature · worktrees with a local bare repo, in parallel, with odd file names · the token appears in no error or log.

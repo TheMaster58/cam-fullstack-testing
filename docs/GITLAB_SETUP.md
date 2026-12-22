@@ -17,61 +17,45 @@ It is the same product as the enterprise instance: REST API, MRs, protected bran
 memory=8GB
 ```
 
-### A2. Compose profile (in `docker-compose.yml`)
-```yaml
-  gitlab:
-    profiles: ["gitlab"]
-    image: gitlab/gitlab-ce:<pinned-version>-ce.0   # pin; match the enterprise major version if known
-    hostname: gitlab
-    ports:
-      - "8929:8929"     # web + API
-      - "2224:22"       # ssh (optional; CAM Fullstack Testing uses HTTPS)
-    environment:
-      GITLAB_OMNIBUS_CONFIG: |
-        external_url 'http://gitlab:8929'
-        gitlab_rails['gitlab_shell_ssh_port'] = 2224
-        puma['worker_processes'] = 0          # single-process mode: lower memory
-        sidekiq['concurrency'] = 5
-        prometheus_monitoring['enable'] = false
-        gitlab_rails['usage_ping_enabled'] = false
-    volumes:            # named volumes: bind mounts on Windows cause permission errors
-      - gitlab_config:/etc/gitlab
-      - gitlab_logs:/var/log/gitlab
-      - gitlab_data:/var/opt/gitlab
-    shm_size: "256m"
-```
-Add `127.0.0.1 gitlab` to `C:\Windows\System32\drivers\etc\hosts`, so `http://gitlab:8929` works from your browser **and** from the CAM Fullstack Testing containers. That way the URLs in MR links are valid everywhere.
-
+### A2. Start it
 ```
 docker compose --profile gitlab up -d gitlab
-docker compose logs -f gitlab            # first boot takes 3–5 minutes
-docker compose exec gitlab cat /etc/gitlab/initial_root_password   # valid for 24h: change it after logging in
+```
+The first start takes 5 to 10 minutes, including a download of 1.4 GB. The settings are in [`docker-compose.yml`](../docker-compose.yml). Stop it with `docker compose --profile gitlab stop gitlab` when you do not need it; its data is kept.
+
+Add the line `127.0.0.1 gitlab` to `C:\Windows\System32\drivers\etc\hosts` (needs an editor started as administrator). Then `http://gitlab:8929` works in your browser **and** in the containers, so links to merge requests are valid everywhere.
+
+### A3. Create the project and the token
+```
+cd backend
+uv run python -m app.scripts.local_gitlab
+```
+It waits until GitLab is ready and then:
+1. allows webhooks to other containers, which GitLab blocks by default,
+2. creates the empty private project `qa/cam-fullstack-testing-artifacts`,
+3. creates a project access token (role **Maintainer**, scopes `api` and `write_repository`, valid for a year) and adds the `GITLAB_` settings to `backend/.env`.
+
+To sign in to GitLab yourself, set a password for the user `root`:
+```
+docker compose --profile gitlab exec gitlab gitlab-rake "gitlab:password:reset[root]"
 ```
 
-### A3. One-time setup in the local GitLab UI (http://gitlab:8929, user `root`)
-1. **Allow webhooks to CAM Fullstack Testing:** *Admin → Settings → Network → Outbound requests* → enable **Allow requests to the local network from webhooks and integrations**. Without this, GitLab refuses to call `http://api:8000`.
-2. **Create a group and project:** group `qa`, project `cam-fullstack-testing-artifacts` (blank, private, **no** README, so the bootstrap script can push the first commit).
-3. **Create a project access token:** *Project → Settings → Access tokens*. Name `cam-fullstack-testing-bot`, role **Maintainer**, scopes **`api`, `write_repository`**, with an expiry date. GitLab creates a bot user for it. That user is the "CAM Fullstack Testing Bot" that authors commits and MRs.
-4. *(Optional, to test reviewing in GitLab as a person)* create a normal user, for example `qa.reviewer`, and add them to the project as Developer or Maintainer.
-
-### A4. Configure CAM Fullstack Testing (`backend/.env`)
+### A4. The settings (`backend/.env`)
 ```
-GIT_HOST=gitlab
 GITLAB_URL=http://gitlab:8929
 GITLAB_PROJECT=qa/cam-fullstack-testing-artifacts
 GITLAB_TOKEN=<project access token>
 GITLAB_WEBHOOK_SECRET=<random string>
-GITLAB_DEFAULT_BRANCH=main
-GIT_BOT_NAME=CAM Fullstack Testing Bot
-GIT_BOT_EMAIL=cam-fullstack-testing-bot@noreply.local
+GITLAB_WEBHOOK_URL=http://api:8000/api/webhooks/gitlab   # how GitLab reaches the API; empty: only polling
 ```
+Optional: `GITLAB_DEFAULT_BRANCH` (`main`), `GITLAB_CA_BUNDLE`, `GIT_BOT_NAME`, `GIT_BOT_EMAIL`. Without the `GITLAB_` settings the app starts, but cannot open or run tests.
 
 ### A5. Bootstrap the artifacts repo
 ```
 docker compose run --rm api python -m app.scripts.bootstrap_artifacts_repo
 ```
 The script is idempotent: each step is skipped if it is already done. It:
-1. Pushes the contents of `backend/artifacts_template/` (Playwright-BDD scaffold, `common/`, `README.md`, `CODEOWNERS`, `.gitlab/merge_request_templates/agent-step.md`) as the first commit on `main`.
+1. Pushes the contents of `backend/artifacts_template/` as the first commit on `main`.
 2. Protects `main`: *allowed to push*: no one; *allowed to merge*: Maintainers.
 3. Sets the project's MR settings: merge method **merge commit**, *delete source branch* on by default, and *all threads must be resolved* **off**, because CAM Fullstack Testing's own comments must not block merges.
 4. Creates the webhook: URL `http://api:8000/api/webhooks/gitlab`, secret `GITLAB_WEBHOOK_SECRET`, trigger **Merge request events** only.
@@ -86,8 +70,8 @@ The script is idempotent: each step is skipped if it is already done. It:
 5. Merge from **CAM Fullstack Testing** → step 3 starts. Turn the webhook off and check that the poller still advances the run within `GITLAB_POLL_INTERVAL_S`.
 
 ### A7. Automated tests
-- `pytest` (default) uses `GIT_HOST=fake`: `FakeGitHost`, plus a local bare repo created in a temp dir as the push remote. No GitLab is needed.
-- `pytest -m gitlab` runs the `GitLabHost` contract tests against the local container: open, update, comment, discussions, merge, close, rebase, and webhook signature checks.
+- `pytest` (default) uses `FakeGitHost`, which keeps merge requests in memory and does real merges in a local Git repository. No GitLab is needed.
+- `pytest -m gitlab` runs the same tests against the local container, plus a real webhook and the bootstrap script. They need only a running container, and use projects of their own whose names start with `test-`.
 
 ---
 
@@ -101,7 +85,7 @@ The script is idempotent: each step is skipped if it is already done. It:
 | Are **project access tokens** allowed? (Self-managed: available on all tiers unless an admin disabled them. GitLab.com: Premium or higher.) | If not, use a **group access token** or a dedicated **service account / bot user** PAT with the same scopes |
 | Maximum token lifetime, rotation policy | Token expiry breaks pushes; plan rotation (B6) |
 | Are **MR approval rules** enforced (Premium)? | The bot cannot approve its own MR. See B5 |
-| Can GitLab reach CAM Fullstack Testing over HTTPS (for webhooks)? | If not, rely on the poller (set `GITLAB_WEBHOOKS_ENABLED=false`) |
+| Can GitLab reach CAM Fullstack Testing over HTTPS (for webhooks)? | If not, rely on the poller (leave `GITLAB_WEBHOOK_URL` empty) |
 | Can CAM Fullstack Testing's workers reach GitLab over HTTPS? Is a proxy needed, or a corporate CA? | `HTTPS_PROXY`, `GITLAB_CA_BUNDLE` (also used for `git` with `http.sslCAInfo`) |
 | Push rules (commit author email, signed commits, branch name regex, max file size) | Commit identity (`GIT_BOT_EMAIL`) and branch names (`cam-fullstack-testing/r<id>/<NN>-<agent>`) must pass them |
 | Secret scanning / push protection | CAM Fullstack Testing already blocks secrets, so enterprise scanning is an extra layer and should pass |
@@ -128,7 +112,7 @@ GITLAB_TOKEN=<enterprise token>
 GITLAB_WEBHOOK_SECRET=<new random string>
 GITLAB_CA_BUNDLE=/etc/ssl/certs/corp-ca.pem      # if needed
 GIT_BOT_EMAIL=<address that passes push rules>
-GITLAB_WEBHOOKS_ENABLED=true|false
+GITLAB_WEBHOOK_URL=https://<cam-fullstack-testing>/api/webhooks/gitlab   # leave empty if GitLab cannot reach it
 ```
 **Before switching:** make sure **no generate run is `awaiting_review`**. Merge or reject them on the local instance, because MR numbers do not carry over. Then:
 1. Restart the API and workers.

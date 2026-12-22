@@ -11,7 +11,7 @@ import cam
 import httpx
 import pytest
 from cryptography.fernet import Fernet
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from fastapi import FastAPI
 from sqlalchemy import text
 
@@ -27,7 +27,10 @@ AddUser = Callable[..., Awaitable[httpx.AsyncClient]]
 _github_ids = count(1000)
 
 ORIGIN = "http://localhost:5173"
-load_dotenv(Path(__file__).parent.parent / ".env")
+# Only these two: tests must not find the developer's own settings, such as a GitLab token.
+for name, value in dotenv_values(Path(__file__).parent.parent / ".env").items():
+    if name in ("TEST_DATABASE_URL", "REDIS_URL") and value:
+        os.environ.setdefault(name, value)
 
 
 @pytest.fixture(scope="session")

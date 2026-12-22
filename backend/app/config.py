@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import os
 import re
+import ssl
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from urllib.parse import urlsplit
 
 import cam
-from pydantic import Field, SecretStr, ValidationError, field_validator
+import httpx
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app.git_host.gitlab import GitLabHost
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
 
@@ -33,6 +37,17 @@ class Settings(BaseSettings):
     frontend_origin: str
     admin_github_logins: Annotated[frozenset[str], NoDecode]  # lower case
     allowed_github_org: str | None = None  # None: only admins can sign in
+
+    # Without GitLab the app starts, but it cannot open or run tests.
+    gitlab_url: str | None = None
+    gitlab_project: str | None = None  # path, such as qa/cam-fullstack-testing-artifacts
+    gitlab_token: SecretStr | None = None
+    gitlab_webhook_secret: SecretStr | None = None
+    gitlab_webhook_url: str | None = None  # how GitLab reaches us; None: only polling
+    gitlab_default_branch: str = "main"
+    gitlab_ca_bundle: str | None = None  # file with the company's certificate authority
+    git_bot_name: str = "CAM Fullstack Testing Bot"
+    git_bot_email: str = "cam-fullstack-testing-bot@noreply.local"
 
     execute_concurrency: int = Field(2, ge=1)  # jobs at the same time, per worker
     generate_concurrency: int = Field(2, ge=1)
@@ -71,10 +86,48 @@ class Settings(BaseSettings):
             raise ValueError("must name at least one GitHub user")
         return logins
 
-    @field_validator("allowed_github_org")
+    @field_validator(
+        "allowed_github_org",
+        "gitlab_url",
+        "gitlab_project",
+        "gitlab_token",
+        "gitlab_webhook_secret",
+        "gitlab_webhook_url",
+        "gitlab_ca_bundle",
+        mode="before",
+    )
     @classmethod
-    def _empty_is_none(cls, value: str | None) -> str | None:
+    def _empty_is_none(cls, value: Any) -> Any:
         return value or None
+
+    @model_validator(mode="after")
+    def _complete_gitlab(self) -> Self:
+        needed = ["gitlab_url", "gitlab_project", "gitlab_token"]
+        missing = [name.upper() for name in needed if not getattr(self, name)]
+        if missing and len(missing) < len(needed):
+            raise ValueError(f"{', '.join(missing)} missing: GitLab needs all three")
+        if self.gitlab_webhook_url and not self.gitlab_webhook_secret:
+            raise ValueError("GITLAB_WEBHOOK_SECRET is missing, which GITLAB_WEBHOOK_URL needs")
+        if self.gitlab_url:
+            self.gitlab_url = self.gitlab_url.rstrip("/")
+        return self
+
+    def gitlab_verify(self) -> ssl.SSLContext | bool:
+        """For the HTTP client that is passed to `gitlab`."""
+        return ssl.create_default_context(cafile=self.gitlab_ca_bundle) if self.gitlab_ca_bundle else True
+
+    def gitlab(self, http: httpx.AsyncClient) -> GitLabHost | None:
+        if not (self.gitlab_url and self.gitlab_project and self.gitlab_token):
+            return None
+        secret = self.gitlab_webhook_secret
+        return GitLabHost(
+            http,
+            self.gitlab_url,
+            self.gitlab_project,
+            self.gitlab_token.get_secret_value(),
+            webhook_secret=secret.get_secret_value() if secret else None,
+            ca_bundle=self.gitlab_ca_bundle,
+        )
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
@@ -86,7 +139,7 @@ def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
             + ("is missing" if e["type"] == "missing" else e["msg"].removeprefix("Value error, "))
             for e in exc.errors(include_input=False)
         ]
-    raise SettingsError("; ".join(problems)) from None
+    raise SettingsError("; ".join(problem.strip() for problem in problems)) from None
 
 
 def forget_secrets() -> None:
@@ -94,7 +147,7 @@ def forget_secrets() -> None:
 
     Copilot passes its environment on to every MCP server.
     """
-    secret = {name for name, field in Settings.model_fields.items() if field.annotation is SecretStr}
+    secret = {name for name, field in Settings.model_fields.items() if "SecretStr" in str(field.annotation)}
     for name in list(os.environ):
         if name.lower() in secret or re.search(r"_(URL|KEY|SECRET|TOKEN|PASSWORD)$", name.upper()):
             del os.environ[name]

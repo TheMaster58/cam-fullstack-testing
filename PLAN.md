@@ -58,7 +58,7 @@ flowchart LR
   - `worker-tests`: takes `execute` jobs.
 - **Job queue:** a `jobs` table in Postgres (`FOR UPDATE SKIP LOCKED`). A job is created in the same transaction as the state change that needs it, so a run can never wait for a job that was lost. Redis holds only sessions, cached tokens and live events.
 - **Repo cache:** each worker keeps a bare mirror of `cam-fullstack-testing-artifacts` (`/data/repo-cache`). For each job it runs `git fetch`, then `git worktree add <workdir> <sha>`, so jobs never do a full clone.
-- **Git provider layer** (`app/git_host/`): a small `GitHost` interface with a `GitLabHost` implementation (python-gitlab) and an in-memory `FakeGitHost` for automated tests. Nothing else in the app calls GitLab directly, which makes the move to enterprise GitLab a configuration change (see the GitLab setup doc).
+- **Git provider layer** (`app/git_host/`): a small `GitHost` interface with a `GitLabHost` implementation and an in-memory `FakeGitHost` for automated tests. Nothing else in the app calls GitLab directly, which makes the move to enterprise GitLab a configuration change (see the GitLab setup doc).
 
 ---
 
@@ -72,7 +72,7 @@ cam-fullstack-testing/
 ├── .github/workflows/ci.yml        # backend and frontend jobs
 ├── docs/GITLAB_SETUP.md            # local GitLab CE setup + moving to enterprise GitLab
 ├── backend/
-│   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, python-gitlab, copilot-agent-manager @ git+...
+│   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, copilot-agent-manager @ git+...
 │   ├── Dockerfile                  # targets: api, worker
 │   ├── alembic.ini  migrations/
 │   ├── artifacts_template/         # initial contents of cam-fullstack-testing-artifacts (pushed by the bootstrap script)
@@ -95,7 +95,7 @@ cam-fullstack-testing/
 **`GitHost` interface** (all that the rest of the app needs):
 ```python
 class GitHost(Protocol):
-    clone_url: str                                   # with token, for the mirror
+    remote: Remote                                   # address and token for git
     async def open_mr(self, source_branch, target_branch, title, description, labels) -> MR
     async def get_mr(self, iid) -> MR                # state: opened|merged|closed, merge_sha, web_url, has_conflicts
     async def mr_diff(self, iid) -> list[FileDiff]
@@ -105,6 +105,7 @@ class GitHost(Protocol):
     async def set_draft(self, iid, draft) -> None    # drafts cannot be merged
     async def close(self, iid) -> None
     async def rebase(self, iid) -> None
+    async def delete_branch(self, name) -> None
     def verify_webhook(self, headers, body) -> WebhookEvent | None
 ```
 
@@ -424,7 +425,7 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 
 ## 15. Configuration (env)
 `DATABASE_URL`, `REDIS_URL`, `CAM_SECRET_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`, `ALLOWED_GITHUB_ORG`, `ADMIN_GITHUB_LOGINS`,
-`GIT_HOST=gitlab` (`fake` in tests), `GITLAB_URL`, `GITLAB_PROJECT` (path or id), `GITLAB_TOKEN`, `GITLAB_WEBHOOK_SECRET`, `GITLAB_DEFAULT_BRANCH=main`, `GITLAB_CA_BUNDLE` (optional), `GITLAB_WEBHOOKS_ENABLED=true`, `GITLAB_POLL_INTERVAL_S=60`, `GIT_BOT_NAME`, `GIT_BOT_EMAIL`,
+`GITLAB_URL`, `GITLAB_PROJECT` (path or id), `GITLAB_TOKEN`, `GITLAB_WEBHOOK_SECRET`, `GITLAB_DEFAULT_BRANCH=main`, `GITLAB_CA_BUNDLE` (optional), `GITLAB_WEBHOOK_URL` (empty: only polling), `GITLAB_POLL_INTERVAL_S=60`, `GIT_BOT_NAME`, `GIT_BOT_EMAIL`,
 `GENERATE_CONCURRENCY`, `EXECUTE_CONCURRENCY`, `EXECUTE_TIMEOUT_S`, `RUNS_DIR`, `REPO_CACHE_DIR`, `ARTIFACTS_DIR`, `ARTIFACT_RETENTION_DAYS`, `INTERNAL_API_URL`, `FRONTEND_ORIGIN`.
 
 ---
