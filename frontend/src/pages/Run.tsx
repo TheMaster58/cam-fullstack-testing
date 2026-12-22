@@ -24,6 +24,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { historyQuery, resultsQuery, runQuery } from "../queries";
 import { duration, isActive, STATUS, summary, time } from "../runs";
 import { useRunEvents } from "../useRunEvents";
+import { GenerateRun } from "./GenerateRun";
 
 export function Run() {
   const id = Number(useParams().id);
@@ -33,14 +34,20 @@ export function Run() {
   return (
     <Stack>
       <Header run={run.data} />
-      {run.data.error && (
+      {run.data.error && run.data.kind === "execute" && (
         <Alert color="orange" title={STATUS.error.label}>
           <Text size="sm" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {run.data.error}
           </Text>
         </Alert>
       )}
-      {isActive(run.data) ? <Live key={id} runId={id} /> : <Results key={id} runId={id} />}
+      {run.data.kind === "generate" ? (
+        <GenerateRun key={id} run={run.data} />
+      ) : isActive(run.data) ? (
+        <Live key={id} runId={id} />
+      ) : (
+        <Results key={id} runId={id} />
+      )}
     </Stack>
   );
 }
@@ -101,7 +108,7 @@ function Header({ run }: { run: RunType }) {
         {run.started_at &&
           run.finished_at &&
           `, took ${duration(Date.parse(run.finished_at) - Date.parse(run.started_at))}`}
-        . Version: {run.ref}
+        .{run.ref && ` Version: ${run.ref}`}
         {run.commit_sha && !run.commit_sha.startsWith(run.ref ?? "-") && (
           <>
             {" "}

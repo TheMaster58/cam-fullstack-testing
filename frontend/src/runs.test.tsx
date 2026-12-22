@@ -71,6 +71,8 @@ const base: FakeApi = {
   "GET /api/products": { body: [orders] },
   "GET /api/products/p1": { body: orders },
   "GET /api/suites": { body: [suite] },
+  "GET /api/pipelines": { body: [{ id: "pl1", name: "bdd", steps: [] }] },
+  "GET /api/dashboard/reviews": { body: [] },
 };
 const viewer: FakeApi = { ...base, "GET /api/me": { body: bob } };
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole("button", { name }));
@@ -99,9 +101,11 @@ test("suites: create one", async () => {
   await userEvent.selectOptions(dialog.getByLabelText(/^Tests/), "api");
   await userEvent.type(dialog.getByLabelText(/^Tags/), "@smoke");
   await userEvent.selectOptions(dialog.getByLabelText(/^Default environment/), "e1");
+  await userEvent.selectOptions(dialog.getByLabelText(/^Pipeline/), "bdd");
+  await userEvent.type(dialog.getByLabelText(/^What to test/), "Test the orders");
   await userEvent.click(dialog.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("row", { name: /Smoke.*@smoke.*Quality/ })).toBeVisible();
-  const body = { ...suite, id: undefined, pipeline_id: null, spec: "" };
+  const body = { ...suite, id: undefined };
   expect(calls).toContainEqual({ call: "POST /api/suites", body });
 });
 
@@ -119,7 +123,7 @@ test("suites: edit one, and see why it is refused", async () => {
   expect(calls.at(-1)?.body).toMatchObject({
     destructive: true,
     kind: "api",
-    pipeline_id: "pl1", // what the form does not show is kept
+    pipeline_id: "pl1",
     spec: "Test the orders",
   });
 });

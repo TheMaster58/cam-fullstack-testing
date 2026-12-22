@@ -11,6 +11,11 @@ export type Run = components["schemas"]["RunOut"];
 export type RunStatus = components["schemas"]["RunStatus"];
 export type Result = components["schemas"]["ResultOut"];
 export type ResultStatus = components["schemas"]["ResultStatus"];
+export type Step = components["schemas"]["StepOut"];
+export type StepDetails = components["schemas"]["StepDetailsOut"];
+export type StepStatus = components["schemas"]["StepStatus"];
+export type FileDiff = components["schemas"]["FileDiffOut"];
+export type ReviewComment = components["schemas"]["CommentOut"];
 export type DashboardCell = components["schemas"]["CellOut"];
 export type Secret = components["schemas"]["SecretOut"];
 

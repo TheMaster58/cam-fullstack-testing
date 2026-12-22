@@ -5,7 +5,7 @@ export type EditorProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  language?: "markdown" | "python" | "shell" | "javascript";
+  language?: "markdown" | "python" | "shell" | "javascript" | "plaintext";
   readOnly?: boolean;
 };
 export type DiffProps = { label: string; before: string; after: string };

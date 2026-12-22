@@ -412,7 +412,7 @@ class _Attempt:
         run_id = self._plan.about.run_id
         payload = _clean(json.loads(json.dumps(data, default=str)), self._redact)
         if type in _LIVE:
-            await publish_live(self._g.redis, run_id, type, payload, agent=agent)
+            await publish_live(self._g.redis, run_id, type, payload, step_id=step.id, agent=agent)
             return
         if type == "tests.end":
             self.tests = payload

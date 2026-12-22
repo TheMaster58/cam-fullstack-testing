@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 import httpx
@@ -303,3 +304,35 @@ async def test_edit_only_in_review(studio: Studio, step: Any) -> None:
     assert code(await edit(studio.client, step)) == (409, "invalid_state")
     assert code(await call(studio.client, step, "rebase")) == (409, "invalid_state")
     assert code(await call(studio.client, step, "reject")) == (409, "invalid_state")
+
+
+async def test_open_reviews(studio: Studio, step: Any, rita: httpx.AsyncClient) -> None:
+    """On the dashboard. Those of runs that you have started come first."""
+    environment = {"environment_id": studio.qa["id"], "instructions": "x"}
+    url = f"/api/suites/{studio.suite_row['id']}/generate"
+    own = (await rita.post(url, json=environment)).json()["id"]
+    await studio.review({"products/orders/b.md": "b\n"}, run_id=own)
+    await studio.generate()  # nothing to review yet
+
+    async def listed(client: httpx.AsyncClient) -> list[tuple[int, bool, str]]:
+        found = (await client.get("/api/dashboard/reviews")).json()
+        return [(r["run"]["id"], r["mine"], r["step"]["agent_name"]) for r in found]
+
+    assert await listed(rita) == [(own, True, "planner"), (step.run_id, False, "planner")]
+    assert await listed(studio.client) == [(step.run_id, True, "planner"), (own, False, "planner")]
+
+
+async def test_steps_with_one_merge_request_are_one_review(studio: Studio) -> None:
+    await studio.begin(False, True)
+    step = await studio.review()
+    [found] = (await studio.client.get("/api/dashboard/reviews")).json()
+    assert found["step"]["position"] == 2 and found["step"]["mr_iid"] == step.mr_iid
+
+
+async def test_events_say_which_step_they_belong_to(studio: Studio, step: Any) -> None:
+    await call(studio.client, step, "comment", body="Hello")
+    await call(studio.client, step, "reject")  # the end of the stream
+    text = (await studio.client.get(f"/api/runs/{step.run_id}/events")).text
+    events = [json.loads(line[6:]) for line in text.splitlines() if line.startswith('data: {"')]
+    assert {e["step_id"] for e in events if e["type"] == "review.comment"} == {str(step.id)}
+    assert all(e["created_at"] for e in events)

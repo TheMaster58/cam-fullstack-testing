@@ -144,3 +144,12 @@ async def test_who_decided(remote: Remote) -> None:
         assert mr.decided_by is None
         await (remote.host.merge(mr.iid, "M", sha) if decide == "merge" else remote.host.close(mr.iid))
         assert (await remote.host.get_mr(mr.iid)).decided_by
+
+
+async def test_the_diff_stays_after_a_merge(remote: Remote) -> None:
+    branch, sha = await remote.push({"kept.txt": "1\n"})
+    mr = await remote.host.open_mr(branch, remote.target, "A", "", [])
+    before = await remote.host.mr_diff(mr.iid)
+    await remote.host.merge(mr.iid, "M", sha)
+    assert [d.path for d in before] == ["kept.txt"]
+    assert await remote.host.mr_diff(mr.iid) == before

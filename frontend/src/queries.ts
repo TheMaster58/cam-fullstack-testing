@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { api, call, type RunStatus } from "./api/client";
+import { api, call, type RunStatus, type Step } from "./api/client";
 import { isActive } from "./runs";
 
 export const environmentsQuery = queryOptions({
@@ -42,6 +42,12 @@ export const dashboardQuery = queryOptions({
   queryFn: () => call(api.GET("/api/dashboard")),
 });
 
+export const reviewsQuery = queryOptions({
+  queryKey: ["runs", "reviews"],
+  queryFn: () => call(api.GET("/api/dashboard/reviews")),
+  refetchInterval: 30_000,
+});
+
 export type RunFilter = { product_id?: string; status?: RunStatus[] };
 const PAGE = 50;
 
@@ -61,6 +67,21 @@ export const runQuery = (id: number) =>
     queryKey: ["runs", id],
     queryFn: () => call(api.GET("/api/runs/{run_id}", { params: { path: { run_id: id } } })),
     refetchInterval: ({ state }) => (state.data && isActive(state.data) ? 5000 : false),
+  });
+
+export const stepsQuery = (runId: number, active: boolean) =>
+  queryOptions({
+    queryKey: ["runs", runId, "steps"],
+    queryFn: () => call(api.GET("/api/runs/{run_id}/steps", { params: { path: { run_id: runId } } })),
+    refetchInterval: active ? 5000 : false,
+  });
+
+/** With what GitLab says about the merge request, which people can also change there. */
+export const stepQuery = (step: Pick<Step, "id" | "run_id" | "status" | "attempt">) =>
+  queryOptions({
+    queryKey: ["runs", step.run_id, "steps", step.id, step.status, step.attempt],
+    queryFn: () => call(api.GET("/api/steps/{step_id}", { params: { path: { step_id: step.id } } })),
+    refetchInterval: step.status === "in_review" ? 15_000 : false,
   });
 
 export const resultsQuery = (runId: number) =>
@@ -87,13 +108,13 @@ export const treeQuery = (productId: string) =>
       call(api.GET("/api/products/{product_id}/tree", { params: { path: { product_id: productId } } })),
   });
 
-export const fileQuery = (productId: string, path: string) =>
+export const fileQuery = (productId: string, path: string, ref?: string) =>
   queryOptions({
-    queryKey: ["products", productId, "file", path],
+    queryKey: ["products", productId, "file", path, ref],
     queryFn: () =>
       call(
         api.GET("/api/products/{product_id}/file", {
-          params: { path: { product_id: productId }, query: { path } },
+          params: { path: { product_id: productId }, query: { path, ref } },
         }),
       ),
   });

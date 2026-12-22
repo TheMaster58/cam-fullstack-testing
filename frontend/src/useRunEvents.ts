@@ -1,26 +1,25 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { ResultStatus } from "./api/client";
 
 const LOG_LINES = 500;
 const RECONNECT_MS = 3000;
 
-type LiveRun = {
-  lastId: number;
-  total: number;
-  done: { title: string; status: ResultStatus }[];
-  log: string[];
-};
-type RunEvent = {
+/** `id` is 0 for live events, which are not stored. */
+export type StreamEvent = {
+  id: number;
   type: string;
-  payload: { total?: number; title?: string; status?: ResultStatus; text?: string };
+  agent: string | null;
+  step_id: string | null;
+  created_at: string | null;
+  payload: Record<string, unknown>;
 };
 
-/** What happens in an active run. The results are loaded from the API when it ends. */
-export function useRunEvents(runId: number, active: boolean): LiveRun {
+/** Follows a run until it ends. After a lost connection, events can come a second time. */
+export function useEventStream(runId: number, active: boolean, receive: (event: StreamEvent) => void) {
   const client = useQueryClient();
-  const [live, setLive] = useState<LiveRun>({ lastId: 0, total: 0, done: [], log: [] });
   const [attempt, setAttempt] = useState(0);
+  const onEvent = useEffectEvent(receive);
 
   useEffect(() => {
     if (!active) return;
@@ -28,9 +27,9 @@ export function useRunEvents(runId: number, active: boolean): LiveRun {
     const source = new EventSource(`/api/runs/${runId}/events`);
     const reload = () => void client.invalidateQueries({ queryKey: ["runs"] });
     source.onmessage = ({ data, lastEventId }: MessageEvent<string>) => {
-      const event = JSON.parse(data) as RunEvent;
-      setLive((before) => add(before, Number(lastEventId), event));
-      if (event.type === "tests.begin") reload(); // it is not waiting any more
+      const event = JSON.parse(data) as Omit<StreamEvent, "id">;
+      // The browser repeats the id of the last stored event for live ones, which have no time
+      onEvent({ ...event, id: event.created_at === null ? 0 : Number(lastEventId) });
     };
     source.addEventListener("end", () => {
       source.close();
@@ -47,10 +46,30 @@ export function useRunEvents(runId: number, active: boolean): LiveRun {
       window.clearTimeout(timer);
     };
   }, [runId, active, attempt, client]);
+}
+
+type LiveRun = {
+  lastId: number;
+  total: number;
+  done: { title: string; status: ResultStatus }[];
+  log: string[];
+};
+type TestPayload = { total?: number; title?: string; status?: ResultStatus; text?: string };
+
+/** What happens in an active test run. The results are loaded from the API when it ends. */
+export function useRunEvents(runId: number, active: boolean): LiveRun {
+  const client = useQueryClient();
+  const [live, setLive] = useState<LiveRun>({ lastId: 0, total: 0, done: [], log: [] });
+  useEventStream(runId, active, (event) => {
+    setLive((before) => add(before, event));
+    // it is not waiting any more
+    if (event.type === "tests.begin") void client.invalidateQueries({ queryKey: ["runs"] });
+  });
   return live;
 }
 
-function add(live: LiveRun, id: number, { type, payload }: RunEvent): LiveRun {
+function add(live: LiveRun, { id, type, payload: data }: StreamEvent): LiveRun {
+  const payload: TestPayload = data;
   if (id <= live.lastId) return live; // a new connection starts from the beginning
   const next = { ...live, lastId: id };
   if (type === "tests.begin") next.total = payload.total ?? 0;

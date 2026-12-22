@@ -30,6 +30,7 @@ class StreamEvent:
     agent: str | None
     payload: dict[str, Any]
     created_at: str | None
+    step_id: str | None  # of a generate run
 
 
 async def append_event(
@@ -53,9 +54,16 @@ async def append_event(
 
 
 async def publish_live(
-    redis: Redis, run_id: int, type: str, payload: dict[str, Any], *, agent: str | None = None
+    redis: Redis,
+    run_id: int,
+    type: str,
+    payload: dict[str, Any],
+    *,
+    step_id: UUID | None = None,
+    agent: str | None = None,
 ) -> None:
-    await redis.publish(f"run:{run_id}", json.dumps({"type": type, "agent": agent, "payload": payload}))
+    event = {"type": type, "agent": agent, "payload": payload, "step_id": str(step_id) if step_id else None}
+    await redis.publish(f"run:{run_id}", json.dumps(event))
 
 
 async def stream(
@@ -79,7 +87,12 @@ async def stream(
             for event in events:
                 after = event.id
                 yield StreamEvent(
-                    event.id, event.type, event.agent, event.payload, event.created_at.isoformat()
+                    event.id,
+                    event.type,
+                    event.agent,
+                    event.payload,
+                    event.created_at.isoformat(),
+                    str(event.step_id) if event.step_id else None,
                 )
             if events:
                 continue

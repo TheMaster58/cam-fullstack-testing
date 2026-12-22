@@ -2431,6 +2431,32 @@
         }
       }
     },
+    "/api/dashboard/reviews": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Get Reviews",
+        "description": "The steps that wait for a review: first those of your own runs, and the oldest runs first.",
+        "operationId": "get_reviews_api_dashboard_reviews_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Reviews Api Dashboard Reviews Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/agents": {
       "get": {
         "tags": [
@@ -5876,6 +5902,27 @@
           "not_run"
         ],
         "title": "ResultStatus"
+      },
+      "ReviewOut": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunOut"
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepOut"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "step",
+          "mine"
+        ],
+        "title": "ReviewOut"
       },
       "ReviewedVia": {
         "type": "string",

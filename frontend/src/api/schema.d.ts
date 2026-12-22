@@ -782,6 +782,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reviews
+         * @description The steps that wait for a review: first those of your own runs, and the oldest runs first.
+         */
+        get: operations["get_reviews_api_dashboard_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -1859,6 +1879,13 @@ export interface components {
          * @enum {string}
          */
         ResultStatus: "passed" | "failed" | "flaky" | "skipped" | "not_run";
+        /** ReviewOut */
+        ReviewOut: {
+            run: components["schemas"]["RunOut"];
+            step: components["schemas"]["StepOut"];
+            /** Mine */
+            mine: boolean;
+        };
         /**
          * ReviewedVia
          * @enum {string}
@@ -3983,6 +4010,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CellOut"][];
+                };
+            };
+        };
+    };
+    get_reviews_api_dashboard_reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"][];
                 };
             };
         };

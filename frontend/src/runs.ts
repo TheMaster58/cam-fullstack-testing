@@ -1,11 +1,11 @@
 /** How runs and results are shown everywhere. */
-import type { ResultStatus, Run, RunStatus } from "./api/client";
+import type { ResultStatus, Run, RunStatus, StepStatus } from "./api/client";
 
 const ACTIVE: RunStatus[] = ["queued", "running", "awaiting_review"];
 
 export const isActive = (run: Pick<Run, "status">) => ACTIVE.includes(run.status);
 
-export const STATUS: Record<RunStatus | ResultStatus, { label: string; color: string }> = {
+export const STATUS: Record<RunStatus | ResultStatus | StepStatus, { label: string; color: string }> = {
   queued: { label: "Waiting", color: "gray" },
   running: { label: "Running", color: "blue" },
   awaiting_review: { label: "In review", color: "violet" },
@@ -18,6 +18,9 @@ export const STATUS: Record<RunStatus | ResultStatus, { label: string; color: st
   flaky: { label: "Flaky", color: "yellow" },
   skipped: { label: "Skipped", color: "gray" },
   not_run: { label: "Not run", color: "gray" },
+  waiting: { label: "Not started", color: "gray" },
+  in_review: { label: "In review", color: "violet" },
+  merged: { label: "Approved", color: "green" },
 };
 
 const ORDER: ResultStatus[] = ["passed", "failed", "flaky", "skipped", "not_run"];

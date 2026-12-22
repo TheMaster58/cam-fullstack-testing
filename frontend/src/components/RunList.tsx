@@ -55,7 +55,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
               <Table.Td>{run.product?.name}</Table.Td>
               <Table.Td>{run.suite?.name}</Table.Td>
               <Table.Td>{run.environment?.name}</Table.Td>
-              <Table.Td>{summary(run.totals)}</Table.Td>
+              <Table.Td>{run.kind === "generate" ? "Agents write tests" : summary(run.totals)}</Table.Td>
               <Table.Td>
                 {time(run.created_at)}
                 {run.triggered_by && ` by ${run.triggered_by}`}

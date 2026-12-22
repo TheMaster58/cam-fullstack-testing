@@ -9,6 +9,7 @@ import {
   Stack,
   Table,
   Text,
+  Textarea,
   TextInput,
 } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
@@ -20,6 +21,7 @@ import { includesRole, useMe } from "../auth";
 import { DeleteButton } from "../components/DeleteButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FormDialog, text } from "../components/FormDialog";
+import { pipelinesQuery } from "../configuration";
 import { environmentsQuery, suitesQuery } from "../queries";
 
 const KINDS: Record<Suite["kind"], string> = { api: "API", ui: "Website", mixed: "API and website" };
@@ -32,6 +34,7 @@ export function ProductSuites({ productId }: { productId: string }) {
   const environments = useQuery(environmentsQuery);
   const [editing, setEditing] = useState<Suite | "new" | null>(null);
   const [starting, setStarting] = useState<Suite | null>(null);
+  const [generating, setGenerating] = useState<Suite | null>(null);
 
   const error = suites.error ?? environments.error;
   if (error) {
@@ -87,6 +90,20 @@ export function ProductSuites({ productId }: { productId: string }) {
                         >
                           Run
                         </Button>
+                        <Button
+                          size="compact-sm"
+                          variant="light"
+                          aria-label={`Generate ${suite.name}`}
+                          title={
+                            suite.pipeline_id
+                              ? "Let agents write the tests of this suite"
+                              : "Choose a pipeline for this suite first"
+                          }
+                          disabled={!suite.pipeline_id}
+                          onClick={() => setGenerating(suite)}
+                        >
+                          Generate
+                        </Button>
                         <ActionIcon
                           variant="subtle"
                           aria-label={`Edit ${suite.name}`}
@@ -121,6 +138,13 @@ export function ProductSuites({ productId }: { productId: string }) {
           onClose={() => setEditing(null)}
         />
       )}
+      {generating && (
+        <GenerateDialog
+          suite={generating}
+          environments={environments.data}
+          onClose={() => setGenerating(null)}
+        />
+      )}
       {starting && (
         <RunDialog suite={starting} environments={environments.data} onClose={() => setStarting(null)} />
       )}
@@ -134,6 +158,7 @@ type SuiteProps = { productId: string; suite?: Suite; environments: Environment[
 
 function SuiteDialog({ productId, suite, environments, onClose }: SuiteProps) {
   const client = useQueryClient();
+  const pipelines = useQuery(pipelinesQuery);
   const save = useMutation({
     mutationFn: async (fields: FormData) => {
       const body = {
@@ -142,9 +167,8 @@ function SuiteDialog({ productId, suite, environments, onClose }: SuiteProps) {
         tag_expression: text(fields, "tag_expression") ?? "",
         default_environment_id: text(fields, "default_environment_id"),
         destructive: fields.has("destructive"),
-        // Not in this form yet, but saving replaces the whole suite
-        pipeline_id: suite?.pipeline_id ?? null,
-        spec: suite?.spec ?? "",
+        pipeline_id: text(fields, "pipeline_id"),
+        spec: text(fields, "spec") ?? "",
       };
       if (suite) await api.PUT("/api/suites/{suite_id}", { params: { path: { suite_id: suite.id } }, body });
       else await api.POST("/api/suites", { body: { ...body, product_id: productId } });
@@ -188,6 +212,31 @@ function SuiteDialog({ productId, suite, environments, onClose }: SuiteProps) {
         label="Changes data"
         description="The suite then never runs in a production environment."
         defaultChecked={suite?.destructive}
+      />
+      {pipelines.error && <ErrorMessage error={pipelines.error} onRetry={() => void pipelines.refetch()} />}
+      {pipelines.data ? (
+        <NativeSelect
+          name="pipeline_id"
+          label="Pipeline"
+          description="The agents that can write tests for this suite."
+          data={[
+            { value: "", label: "None" },
+            ...pipelines.data.map((pipeline) => ({ value: pipeline.id, label: pipeline.name })),
+          ]}
+          defaultValue={suite?.pipeline_id ?? ""}
+        />
+      ) : (
+        // Saving before the list is there must not remove the pipeline
+        <input type="hidden" name="pipeline_id" value={suite?.pipeline_id ?? ""} />
+      )}
+      <Textarea
+        name="spec"
+        label="What to test"
+        description="For the agents: what the product should do, and what matters most."
+        defaultValue={suite?.spec}
+        autosize
+        minRows={3}
+        maxRows={12}
       />
     </FormDialog>
   );
@@ -233,6 +282,70 @@ function RunDialog({ suite, environments, onClose }: RunProps) {
         label="Version"
         description="A branch or commit in GitLab. Leave it empty for the main branch."
         maxLength={255}
+      />
+    </FormDialog>
+  );
+}
+
+/** Starts the agents of the suite's pipeline. */
+function GenerateDialog({ suite, environments, onClose }: RunProps) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const start = useMutation({
+    mutationFn: (fields: FormData) =>
+      call(
+        api.POST("/api/suites/{suite_id}/generate", {
+          params: { path: { suite_id: suite.id } },
+          body: {
+            environment_id: text(fields, "environment_id"),
+            instructions: text(fields, "instructions") ?? "",
+          },
+        }),
+      ),
+    onSuccess: async (run) => {
+      void client.invalidateQueries({ queryKey: ["runs"] });
+      await navigate(`/runs/${run.id}`);
+    },
+  });
+  const possible = environments.filter((e) => !e.is_production);
+  return (
+    <FormDialog
+      title={`Generate tests for ${suite.name}`}
+      submit="Generate"
+      onSubmit={start.mutate}
+      onClose={onClose}
+      pending={start.isPending}
+      error={start.error}
+    >
+      <Text size="sm">
+        Agents write the tests step by step. You review every step before the next one starts.
+      </Text>
+      {suite.spec && (
+        <Text size="sm" c="dimmed" lineClamp={6} style={{ whiteSpace: "pre-wrap" }}>
+          {suite.spec}
+        </Text>
+      )}
+      <NativeSelect
+        name="environment_id"
+        label="Environment"
+        description="Where the agents try out their tests. Production is not possible."
+        data={options(possible)}
+        defaultValue={
+          possible.some((e) => e.id === suite.default_environment_id)
+            ? (suite.default_environment_id ?? undefined)
+            : undefined
+        }
+        required
+      />
+      <Textarea
+        name="instructions"
+        label="Instructions"
+        description="Only for this run, in addition to what the suite says."
+        required={!suite.spec}
+        autosize
+        minRows={3}
+        maxRows={12}
+        maxLength={20_000}
       />
     </FormDialog>
   );

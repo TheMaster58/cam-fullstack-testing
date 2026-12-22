@@ -5,7 +5,7 @@ import type { DashboardCell, Role } from "../api/client";
 import { useMe } from "../auth";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { RunTable } from "../components/RunList";
-import { dashboardQuery, environmentsQuery, productsQuery, runsQuery } from "../queries";
+import { dashboardQuery, environmentsQuery, productsQuery, reviewsQuery, runsQuery } from "../queries";
 
 const CAN: Record<Role, string> = {
   viewer: "You can look at everything. Ask an admin if you want to write or run tests.",
@@ -29,6 +29,7 @@ export function Home() {
       <Stack>
         <Title order={2}>Welcome</Title>
         <Text>{CAN[me.role]}</Text>
+        <Reviews />
         <Text>
           No tests have run yet. Open one of the{" "}
           <Anchor component={Link} to="/products">
@@ -41,6 +42,7 @@ export function Home() {
   return (
     <Stack>
       <Title order={2}>Dashboard</Title>
+      <Reviews />
       <Text c="dimmed">Scenarios that passed in the newest run of each suite.</Text>
       <Table.ScrollContainer minWidth={200 + environments.data.length * 180}>
         <Table withColumnBorders>
@@ -122,6 +124,54 @@ function LatestProblems() {
     <Stack gap="xs">
       <Title order={3}>Latest failures</Title>
       <RunTable runs={latest} />
+    </Stack>
+  );
+}
+
+/** What waits for a decision: first what you have started yourself. */
+function Reviews() {
+  const reviews = useQuery(reviewsQuery);
+  if (reviews.error) return <ErrorMessage error={reviews.error} onRetry={() => void reviews.refetch()} />;
+  if (!reviews.data?.length) return null;
+  return (
+    <Stack gap="xs">
+      <Title order={3}>My reviews</Title>
+      <Table.ScrollContainer minWidth={640}>
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Run</Table.Th>
+              <Table.Th>Step</Table.Th>
+              <Table.Th>Product</Table.Th>
+              <Table.Th>Suite</Table.Th>
+              <Table.Th>Started by</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {reviews.data.map(({ run, step, mine }) => (
+              <Table.Tr key={run.id}>
+                <Table.Td>
+                  <Anchor component={Link} to={`/runs/${run.id}?step=${step.position}`}>
+                    Run #{run.id}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td>{step.agent_name}</Table.Td>
+                <Table.Td>{run.product?.name}</Table.Td>
+                <Table.Td>{run.suite?.name}</Table.Td>
+                <Table.Td>
+                  {mine ? (
+                    <Badge variant="light" tt="none">
+                      Yours
+                    </Badge>
+                  ) : (
+                    run.triggered_by
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
     </Stack>
   );
 }

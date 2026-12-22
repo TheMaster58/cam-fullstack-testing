@@ -94,7 +94,8 @@ class FakeGitHost:
 
     async def mr_diff(self, iid: int) -> list[FileDiff]:
         mr = await self.get_mr(iid)
-        spec = f"{mr.target_branch}...{mr.sha}"
+        target = f"{mr.merge_sha}^1" if mr.merge_sha else mr.target_branch  # as it was before the merge
+        spec = f"{target}...{mr.sha}"
         names = (await self._git.ok("diff", "--name-status", "--no-renames", "-z", spec)).out.decode()
         parts = names.split("\0")
         changes = {"A": "added", "M": "modified", "D": "deleted"}

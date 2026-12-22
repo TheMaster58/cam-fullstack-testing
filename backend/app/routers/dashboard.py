@@ -9,7 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from app.auth.deps import CurrentUser, Db
-from app.models import JobKind, ResultStatus, Run, RunStatus, TestSuite
+from app.models import JobKind, ResultStatus, Run, RunStatus, RunStep, StepStatus, TestSuite
+from app.routers.runs import RunOut, load_runs
+from app.routers.steps import StepOut
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -60,3 +62,28 @@ async def get_dashboard(user: CurrentUser, db: Db) -> list[CellOut]:
         if run.id > cell.last_run_id:
             cell.last_run_id, cell.finished_at = run.id, run.finished_at
     return list(cells.values())
+
+
+class ReviewOut(BaseModel):
+    run: RunOut
+    step: StepOut  # if several share a merge request, the last of them
+    mine: bool  # you have started the run
+
+
+@router.get("/reviews")
+async def get_reviews(user: CurrentUser, db: Db) -> list[ReviewOut]:
+    """The steps that wait for a review: first those of your own runs, and the oldest runs first."""
+    steps = await db.scalars(
+        select(RunStep)
+        .where(RunStep.status == StepStatus.in_review)
+        .ext(distinct_on(RunStep.run_id))
+        .order_by(RunStep.run_id, RunStep.position.desc())
+        .limit(100)
+    )
+    found = {step.run_id: StepOut.model_validate(step) for step in steps}
+    own = set(await db.scalars(select(Run.id).where(Run.id.in_(found), Run.triggered_by == user.id)))
+    reviews = [
+        ReviewOut(run=run, step=found[run.id], mine=run.id in own)
+        for run in await load_runs(db, Run.id.in_(found), limit=100)
+    ]
+    return sorted(reviews, key=lambda review: (not review.mine, review.run.id))

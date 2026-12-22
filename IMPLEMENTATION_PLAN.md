@@ -26,7 +26,7 @@
 | 13 ✅ | Agent tools and the seed pipeline | 4 Generate |
 | 14 ✅ | Orchestrator and step job | 4 |
 | 15 ✅ | Review API, webhook and poller | 4 |
-| 16 | Review pages: **agents write tests, people approve them** | 4 |
+| 16 ✅ | Review pages: **agents write tests, people approve them** | 4 |
 | 17 | Hardening | 5 |
 | 18 | Enterprise rehearsal and release | 5 |
 
@@ -545,13 +545,19 @@ async def cancel(db, host, run_id, user) -> Run
 
 **Goal:** the generate run view (§14, 5).
 
+**Files:** `frontend/src/pages/{GenerateRun,StepView}.tsx`, `components/{Activity,Diff,Markdown}.tsx`, `useStepEvents.ts`, `GET /dashboard/reviews`, `tests/e2e/{test_reviews.py,reviews.mjs}`, `tests/generate/test_live.py`
+
 **Rules**
 - Stepper with status and MR link; per step the output, timeline, diff and comments; the actions of §7.
 - Agent output is rendered as Markdown without raw HTML or remote images.
 - *Approve & merge* sends the `head_sha` of the diff on screen. If a newer commit arrives, the page says so and disables the button until it is shown.
 - Buttons are disabled while an action runs, and each status explains what happens next.
 - *My reviews* on the dashboard: steps in review, first those of runs you started.
-- After the last merge: *Run tests now*.
+- After the last merge: *Run tests now*, for the merged commit in the environment of the run.
+- The page keeps showing the version that the reviewer reads. Only their own edits and rebases appear without asking.
+- *Approve & merge* is also disabled if the changes could not be loaded.
+- Events carry the `step_id`, because sub-agents have names of their own.
+- With conflicts, *Rebase* is disabled, since GitLab refuses it then. The way out is *Re-run on latest main*, or solving them in GitLab.
 
 **Tests:** Vitest for each step status and action · end-to-end with the fakes: generate → request changes → edit → merge → … → completed → run tests.
 

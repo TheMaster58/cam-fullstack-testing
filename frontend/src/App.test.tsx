@@ -5,7 +5,10 @@ import { ada, bob, error, renderApp, signedOut } from "./test/app";
 
 /** What the start page asks for */
 const home = Object.fromEntries(
-  ["dashboard", "products", "environments"].map((name) => [`GET /api/${name}`, { body: [] }]),
+  ["dashboard", "dashboard/reviews", "products", "environments"].map((name) => [
+    `GET /api/${name}`,
+    { body: [] },
+  ]),
 );
 
 test("signed out: shows the login page and remembers where you were", async () => {
