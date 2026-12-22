@@ -13,26 +13,22 @@ from typing import Any
 import cam
 import httpx
 from redis.asyncio import Redis
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.crypto import TokenCipher
 from app.config import Settings
 from app.db import Database
-from app.environments import ResolvedService, resolve_env, resolve_services
+from app.environments import ResolvedService, resolve_env, resolve_services, secret_values
 from app.errors import AppError
 from app.events import append_event
 from app.git_host.base import GitHost
 from app.git_host.source import RepoSource
 from app.jobs import JobCancelled, JobContext
 from app.models import (
-    AuthType,
     Environment,
     Product,
     Run,
     RunStatus,
-    Service,
-    ServiceEnvironment,
     SuiteKind,
     TestResult,
     TestSuite,
@@ -120,29 +116,10 @@ class Executor:
             tags=suite.tag_expression,
             services=services,
             env=await resolve_env(session, self._secrets, product.id, environment.id),
-            secrets=await self._secret_values(session, product, environment),
+            secrets=await secret_values(session, self._secrets, product.id, environment.id),
             product_id=product.id,
             environment_id=environment.id,
         )
-
-    async def _secret_values(
-        self, session: AsyncSession, product: Product, environment: Environment
-    ) -> list[str]:
-        names: set[str] = set()
-        rows = await session.scalars(
-            select(ServiceEnvironment)
-            .join(Service, Service.id == ServiceEnvironment.service_id)
-            .where(
-                Service.product_id == product.id,
-                ServiceEnvironment.environment_id == environment.id,
-                ServiceEnvironment.enabled,
-            )
-        )
-        for row in rows:
-            names |= cam.secrets.find_placeholders(row.env) | (
-                {row.auth_secret} if row.auth_secret else set()
-            )
-        return [await self._secrets.get(session, name) for name in sorted(names)]
 
     async def _run(self, ctx: JobContext, plan: _Plan, folder: Path) -> tuple[PlaywrightResult, Redactor]:
         run_id, timeout_s = ctx.job.run_id, self._settings.execute_timeout_s
@@ -177,19 +154,13 @@ class Executor:
                 cancel=ctx.cancel,
                 on_line=progress.line,
             )
-            await self._add_tokens(redact, plan)
+            redact.add(*await self._tokens.known_for(plan.services))
         output = folder / "output"
         if output.exists():
             kept = self._settings.artifacts_dir.resolve() / str(run_id)
             await asyncio.to_thread(collect, output, kept, redact)
             (kept / "log.txt").write_text(redact("\n".join(progress.log)), "utf-8", newline="\n")
         return result, redact
-
-    async def _add_tokens(self, redact: Redactor, plan: _Plan) -> None:
-        for service in plan.services:
-            if service.service_env_id and service.auth_type == AuthType.client_credentials:
-                if token := await self._tokens.known(service.service_env_id):
-                    redact.add(token)
 
     async def _save(self, run_id: int, result: PlaywrightResult, redact: Redactor) -> None:
         async with self._db.begin() as session:

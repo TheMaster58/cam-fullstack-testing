@@ -22,7 +22,8 @@ CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port
 FROM mcr.microsoft.com/playwright:v1.66.1-noble AS worker
 COPY --from=ghcr.io/astral-sh/uv:0.9-bookworm-slim /usr/local/bin/uv /usr/local/bin/uv
 RUN apt-get update -qq && apt-get install -qqy --no-install-recommends git && rm -rf /var/lib/apt/lists/* \
-    && npm install -g --silent @playwright/mcp@0.0.88
+    && npm install -g --silent @playwright/mcp@0.0.88 \
+    && ln -s "$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome)" /usr/local/bin/agent-chromium
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_INSTALL_DIR=/opt/python UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 WORKDIR /app
 COPY pyproject.toml uv.lock ./

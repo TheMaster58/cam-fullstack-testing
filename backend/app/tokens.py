@@ -10,6 +10,7 @@ import logging
 import re
 import secrets
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from sqlalchemy import select
 
 from app.auth.crypto import TokenCipher
 from app.db import Database
+from app.environments import ResolvedService
 from app.errors import AppError
 from app.models import AuthType, ServiceEnvironment
 
@@ -150,6 +152,11 @@ class Tokens:
         """The shared token, if there is one now. Never asks the login server."""
         source = await self._source(service_env_id)
         return await self._cached(source, None) if isinstance(source, _Source) else None
+
+    async def known_for(self, services: Iterable[ResolvedService]) -> list[str]:
+        """The shared tokens of these services, to remove them from texts."""
+        ids = [s.service_env_id for s in services if s.auth_type == AuthType.client_credentials]
+        return [token for id in ids if id and (token := await self.known(id))]
 
     async def _source(self, service_env_id: UUID) -> _Source | str | None:
         async with self._db.session() as session:

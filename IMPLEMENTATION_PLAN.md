@@ -23,7 +23,7 @@
 | 10 ✅ | Suites and run pages: **hand-written tests run from the UI** | 2 |
 | 11 ✅ | Agent configuration API | 3 Configuration |
 | 12 ✅ | Agent configuration pages | 3 |
-| 13 | Agent tools and the seed pipeline | 4 Generate |
+| 13 ✅ | Agent tools and the seed pipeline | 4 Generate |
 | 14 | Orchestrator and step job | 4 |
 | 15 | Review API, webhook and poller | 4 |
 | 16 | Review pages: **agents write tests, people approve them** | 4 |
@@ -437,7 +437,7 @@ class RepoSource:  async def newest() -> ArtifactsRepo
 
 **Goal:** the tools, skills and prompts of `bdd-test-writer` (§8).
 
-**Files:** `app/tools.py`, `app/scripts/seed.py`, `backend/seed/` (prompts and skills as Markdown)
+**Files:** `app/tools.py`, `app/agent_workspace.py`, `app/scripts/seed.py`, `backend/seed/` (prompts and skills as Markdown), `tests/agents/`
 
 **Interfaces**
 ```python
@@ -445,7 +445,11 @@ class RepoSource:  async def newest() -> ArtifactsRepo
 #   service, method, path, query, headers, json_body, authenticated=True → status, headers, body (max 20 kB)
 @cam.tool  async def run_playwright(params: RunPlaywrightParams, ctx) -> str
 #   project, grep, feature_paths → totals and failures; writes playwright-summary.json
-class RunExtras(TypedDict): db; run_id; step_id; product_slug; environment_id; services; private_dir; output_dir
+class RunExtras(TypedDict): kit; run_id; step_id; product_id/_slug; environment_id/_slug; services; env; redact; private_dir; output_dir; ...
+@dataclass  class Kit: settings; db; secrets; tokens; run_keys; http      # one per worker
+# app/agent_workspace.py
+async def prepare(kit, *, run_id, step_id, product_id, environment_id, workdir, private_dir, output_dir, cancel) -> RunExtras
+def briefing(extras) -> str                                               # goes in front of the agent's task
 ```
 
 **Rules**
@@ -454,6 +458,10 @@ class RunExtras(TypedDict): db; run_id; step_id; product_slug; environment_id; s
 - Playwright MCP runs with the options in the trial notes. Agents that use it also need `files.read`, because snapshots may be files.
 - The browser session for Playwright MCP is prepared before the step with the product's `login.ts`, in `private_dir` outside the agent's working folder. If there is no `login.ts`, the agent is told to write it first.
 - Seeding never overwrites something an admin changed: it reports the difference.
+- `prepare` must run before the agent changes anything, because it installs the npm packages of the reviewed version. `private_dir` must be `<workdir>/../private`, and `workdir` a folder with the name `work`. It refuses production environments.
+- If the agent writes `login.ts` during the step, the next `run_playwright` signs the browser in.
+- Agents get only the Playwright MCP tools listed in `MCP_TOOLS` (`seed.py`): none that run code, read cookies or tokens, or send files.
+- `api-steps-catalog` and `playwright-locators` must contain every step in `common/steps`; a test compares them.
 
 **Tests:** calls to other hosts, `//host`, `..` and redirects refused · refresh after 401 · large and binary bodies · redaction · `run_playwright` passes, fails, and with invalid Gherkin · seed twice · `live`: `bdd-writer` writes a passing feature for the test server.
 

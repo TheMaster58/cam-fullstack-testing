@@ -89,6 +89,25 @@ async def resolve_env(
     return resolved
 
 
+async def secret_values(
+    session: AsyncSession, secrets: cam.SecretBackend, product_id: UUID, environment_id: UUID
+) -> list[str]:
+    """Everything secret that tests of this product can come across, to remove it from what they print."""
+    rows = await session.scalars(
+        select(ServiceEnvironment)
+        .join(Service, Service.id == ServiceEnvironment.service_id)
+        .where(
+            Service.product_id == product_id,
+            ServiceEnvironment.environment_id == environment_id,
+            ServiceEnvironment.enabled,
+        )
+    )
+    names: set[str] = set()
+    for row in rows:
+        names |= cam.secrets.find_placeholders(row.env) | ({row.auth_secret} if row.auth_secret else set())
+    return [await secrets.get(session, name) for name in sorted(names)]
+
+
 async def secret_users(session: AsyncSession) -> dict[str, list[str]]:
     """Secret name -> where it is used, in words."""
     users: dict[str, list[str]] = defaultdict(list)
