@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.credentials import TOKEN
+from app.models import RunStep
 
 _MAX_SHOWN_FILES = 100
 _MAX_OUTPUT = 50_000  # GitLab allows a million characters
@@ -41,6 +42,11 @@ class StepText:
     @property
     def labels(self) -> list[str]:
         return ["cam-fullstack-testing", f"product::{self.product}", f"step::{self.agent}"]
+
+
+def step_folder(runs_path: str, step: RunStep) -> str:
+    """Where a step may write besides the product's tests."""
+    return f"{runs_path}/{step.position:02}-{step.agent_name}"
 
 
 def to_yaml(values: Mapping[str, Any]) -> str:

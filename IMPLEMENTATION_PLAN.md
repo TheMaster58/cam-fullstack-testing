@@ -25,7 +25,7 @@
 | 12 ✅ | Agent configuration pages | 3 |
 | 13 ✅ | Agent tools and the seed pipeline | 4 Generate |
 | 14 ✅ | Orchestrator and step job | 4 |
-| 15 | Review API, webhook and poller | 4 |
+| 15 ✅ | Review API, webhook and poller | 4 |
 | 16 | Review pages: **agents write tests, people approve them** | 4 |
 | 17 | Hardening | 5 |
 | 18 | Enterprise rehearsal and release | 5 |
@@ -519,7 +519,7 @@ async def cancel(db, host, run_id, user) -> Run
 
 **Goal:** people decide, in CAM Fullstack Testing or in GitLab, with the same effect.
 
-**Files:** `app/routers/{steps,webhooks}.py`, `app/poller.py`
+**Files:** `app/routers/{steps,webhooks}.py`, `app/{reviews,edits,poller}.py`, `GET /runs/{id}/steps`, `tests/generate/{test_reviews,test_webhook_and_poller,test_smoke_gitlab}.py`
 
 **Rules**
 - `POST /steps/{id}/merge {head_sha}` merges only that commit; if the branch moved, 409 "The merge request changed. Review it again."
@@ -529,7 +529,11 @@ async def cancel(db, host, run_id, user) -> Run
 - `request-changes` posts the feedback to the MR and can include the unresolved discussions.
 - `edit`: only files that the rules of §6 allow, only while in review, with the file's old version to detect a conflict. Secrets are checked as for an agent.
 - Role `qa` for all review actions. Merge messages and trailers name the reviewer.
-- The poller stops at GitLab errors, waits longer each time, and shows the problem in `/api/health`.
+- The poller stops at GitLab errors, waits longer each time (at most 15 minutes), and shows the problem in `/api/health` as `gitlab` and `gitlab_problem`. The health check still succeeds: the app itself works, and Docker must not restart it.
+- If the merge request was already decided in GitLab, every review action records that decision and answers 409 `already_decided`.
+- GitLab shows the bot as the author of comments made in the app. Who wrote them is kept as an event `review.comment`. An app comment counts as feedback only for the next attempt, because it cannot be resolved.
+- A re-run after a failure keeps the feedback of the failed attempt, unless there is a new one.
+- `edit` sends `base_sha`, the version in which the file was read. It is refused only if this file has changed since. `bddgen` does not run for edits.
 
 **Tests:** **merge with an outdated `head_sha`** · **same merge twice, from webhook and poller at once → one next step** · closing in GitLab → rejected · wrong webhook signature · GitLab down, then back · conflict → rebase, or fresh re-run · edit outside the product refused · viewer refused · contract tests with local GitLab.
 

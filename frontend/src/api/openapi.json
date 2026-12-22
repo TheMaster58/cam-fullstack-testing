@@ -1695,6 +1695,53 @@
         }
       }
     },
+    "/api/runs/{run_id}/steps": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get Steps",
+        "description": "The agents of a generate run, in order.",
+        "operationId": "get_steps_api_runs__run_id__steps_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StepOut"
+                  },
+                  "title": "Response Get Steps Api Runs  Run Id  Steps Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run_id}/results": {
       "get": {
         "tags": [
@@ -1953,6 +2000,398 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}": {
+      "get": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Get Step",
+        "operationId": "get_step_api_steps__step_id__get",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepDetailsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/comment": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Comment",
+        "operationId": "comment_api_steps__step_id__comment_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/merge": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Merge",
+        "description": "Approves the step. The next one starts, or the run is completed.",
+        "operationId": "merge_api_steps__step_id__merge_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/request-changes": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Request Changes",
+        "description": "The agent works on the same merge request again.",
+        "operationId": "request_changes_api_steps__step_id__request_changes_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/rerun": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Rerun",
+        "description": "After a failure, or in review. `fresh` starts again from the newest main branch.",
+        "operationId": "rerun_api_steps__step_id__rerun_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerunIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/reject": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Reject",
+        "description": "Closes the merge request and ends the run.",
+        "operationId": "reject_api_steps__step_id__reject_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/rebase": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Rebase",
+        "operationId": "rebase_api_steps__step_id__rebase_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/steps/{step_id}/edit": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Edit",
+        "description": "Commits a changed or new file to the merge request.",
+        "operationId": "edit_api_steps__step_id__edit_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -3935,6 +4374,91 @@
         "title": "CellOut",
         "description": "How a product is doing in an environment, according to the newest run of each of its suites."
       },
+      "ChangesIn": {
+        "properties": {
+          "feedback": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Feedback",
+            "default": ""
+          },
+          "include_mr_comments": {
+            "type": "boolean",
+            "title": "Include Mr Comments",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChangesIn"
+      },
+      "CommentIn": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "CommentIn"
+      },
+      "CommentOut": {
+        "properties": {
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "via": {
+            "$ref": "#/components/schemas/ReviewedVia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "author",
+          "body",
+          "path",
+          "line",
+          "created_at",
+          "via"
+        ],
+        "title": "CommentOut"
+      },
       "CustomToolOut": {
         "properties": {
           "name": {
@@ -3982,6 +4506,46 @@
           "missing"
         ],
         "title": "DiscoveryOut"
+      },
+      "EditIn": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 500000,
+            "title": "Content"
+          },
+          "base_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Base Sha"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "content",
+          "base_sha"
+        ],
+        "title": "EditIn"
+      },
+      "EditOut": {
+        "properties": {
+          "head_sha": {
+            "type": "string",
+            "title": "Head Sha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "head_sha"
+        ],
+        "title": "EditOut"
       },
       "EnvironmentIn": {
         "properties": {
@@ -4105,6 +4669,45 @@
         ],
         "title": "EnvironmentUpdate"
       },
+      "FileDiffOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "old_path": {
+            "type": "string",
+            "title": "Old Path"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "deleted",
+              "renamed"
+            ],
+            "title": "Change"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "old_path",
+          "change",
+          "text",
+          "truncated"
+        ],
+        "title": "FileDiffOut"
+      },
       "FileOut": {
         "properties": {
           "path": {
@@ -4207,6 +4810,25 @@
               "error"
             ],
             "title": "Migrations"
+          },
+          "gitlab": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Gitlab"
+          },
+          "gitlab_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Problem"
           }
         },
         "type": "object",
@@ -4214,7 +4836,9 @@
           "status",
           "database",
           "redis",
-          "migrations"
+          "migrations",
+          "gitlab",
+          "gitlab_problem"
         ],
         "title": "Health"
       },
@@ -4248,6 +4872,15 @@
         ],
         "title": "JobKind",
         "description": "Also the kinds of runs: a run is worked on by jobs of its own kind."
+      },
+      "MRState": {
+        "type": "string",
+        "enum": [
+          "opened",
+          "merged",
+          "closed"
+        ],
+        "title": "MRState"
       },
       "McpServerIn": {
         "properties": {
@@ -4516,6 +5149,60 @@
           "input_schema"
         ],
         "title": "McpToolOut"
+      },
+      "MergeIn": {
+        "properties": {
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "title": "Head Sha"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "head_sha"
+        ],
+        "title": "MergeIn"
+      },
+      "MergeRequestOut": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/MRState"
+          },
+          "sha": {
+            "type": "string",
+            "title": "Sha"
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft"
+          },
+          "has_conflicts": {
+            "type": "boolean",
+            "title": "Has Conflicts"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "sha",
+          "draft",
+          "has_conflicts",
+          "problem"
+        ],
+        "title": "MergeRequestOut"
       },
       "MissingToolOut": {
         "properties": {
@@ -5067,6 +5754,30 @@
         ],
         "title": "PromptVersionOut"
       },
+      "RerunIn": {
+        "properties": {
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "fresh": {
+            "type": "boolean",
+            "title": "Fresh",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RerunIn"
+      },
       "ResultOut": {
         "properties": {
           "id": {
@@ -5165,6 +5876,14 @@
           "not_run"
         ],
         "title": "ResultStatus"
+      },
+      "ReviewedVia": {
+        "type": "string",
+        "enum": [
+          "app",
+          "gitlab"
+        ],
+        "title": "ReviewedVia"
       },
       "Role": {
         "type": "string",
@@ -5882,6 +6601,424 @@
           "updated_at"
         ],
         "title": "SkillOut"
+      },
+      "StepDetailsOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "step_name": {
+            "type": "string",
+            "title": "Step Name"
+          },
+          "agent_name": {
+            "type": "string",
+            "title": "Agent Name"
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "title": "Requires Approval"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StepStatus"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "mr_iid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mr Iid"
+          },
+          "mr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mr Url"
+          },
+          "merge_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Sha"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "reviewed_via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedVia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "output_md": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Md"
+          },
+          "prompt_version_ids": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version Ids"
+          },
+          "mr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MergeRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/FileDiffOut"
+            },
+            "type": "array",
+            "title": "Diff"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/CommentOut"
+            },
+            "type": "array",
+            "title": "Comments"
+          },
+          "git_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "position",
+          "step_name",
+          "agent_name",
+          "requires_approval",
+          "status",
+          "attempt",
+          "feedback",
+          "error",
+          "branch",
+          "mr_iid",
+          "mr_url",
+          "merge_sha",
+          "reviewed_by",
+          "reviewed_via",
+          "started_at",
+          "finished_at",
+          "output_md",
+          "prompt_version_ids",
+          "mr",
+          "diff",
+          "comments",
+          "git_problem"
+        ],
+        "title": "StepDetailsOut"
+      },
+      "StepOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "step_name": {
+            "type": "string",
+            "title": "Step Name"
+          },
+          "agent_name": {
+            "type": "string",
+            "title": "Agent Name"
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "title": "Requires Approval"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StepStatus"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "mr_iid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mr Iid"
+          },
+          "mr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mr Url"
+          },
+          "merge_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Sha"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "reviewed_via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedVia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "position",
+          "step_name",
+          "agent_name",
+          "requires_approval",
+          "status",
+          "attempt",
+          "feedback",
+          "error",
+          "branch",
+          "mr_iid",
+          "mr_url",
+          "merge_sha",
+          "reviewed_by",
+          "reviewed_via",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "StepOut"
+      },
+      "StepStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "queued",
+          "running",
+          "in_review",
+          "merged",
+          "failed",
+          "rejected",
+          "cancelled"
+        ],
+        "title": "StepStatus"
       },
       "SuiteIn": {
         "properties": {

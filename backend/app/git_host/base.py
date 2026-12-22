@@ -55,6 +55,7 @@ class MR:
     has_conflicts: bool
     problem: str | None  # why it cannot be merged now, in words
     merge_sha: str | None  # the commit on the target branch, once merged
+    decided_by: str | None = None  # who has merged or closed it
 
 
 @dataclass(frozen=True)

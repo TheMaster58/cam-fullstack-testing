@@ -36,9 +36,11 @@ from app.routers import (
     secrets,
     services,
     skills,
+    steps,
     suites,
     tools,
     users,
+    webhooks,
 )
 from app.tokens import RunKeys, Tokens
 
@@ -109,6 +111,7 @@ def create_app(
         secrets,
         suites,
         runs,
+        steps,
         dashboard,
         agents,
         prompts,
@@ -121,4 +124,5 @@ def create_app(
         api.include_router(module.router)
     app.include_router(api)
     app.include_router(internal.router)
+    app.include_router(webhooks.router)  # GitLab sends no `Origin`
     return app

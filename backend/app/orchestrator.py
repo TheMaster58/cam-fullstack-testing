@@ -143,13 +143,18 @@ async def step_failed(session: AsyncSession, step_id: UUID, error: str) -> None:
 async def rerun(
     session: AsyncSession, step_id: UUID, user: User, *, feedback: str | None, fresh: bool = False
 ) -> None:
-    """`feedback` is what the agent should do better. `fresh`: without its earlier work."""
+    """`feedback` is what the agent should do better. `fresh`: without its earlier work.
+
+    An attempt that failed has not used its feedback, so without a new one it is kept.
+    """
     run, group, steps = await _load(session, step_id)
     _check(group, S.queued)
     planned = [(s.position, s.step_name, s.agent_name, s.requires_approval) for s in steps]
     if run.pipeline_id is None or planned != await _pipeline(session, run.pipeline_id):
         message = "The pipeline was changed after this run had started. Start a new run."
         raise AppError(409, "pipeline_changed", message)
+    if group[-1].status == S.failed:
+        feedback, fresh = feedback or group[-1].feedback, fresh or group[-1].fresh
     for step in group:
         step.attempt += 1
         step.feedback, step.fresh = feedback, fresh

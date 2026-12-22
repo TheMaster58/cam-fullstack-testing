@@ -21,7 +21,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 
-from app import discovery
+from app import discovery, poller
 from app.cam_setup import running_cam
 from app.config import forget_secrets, get_settings
 from app.db import Database
@@ -238,6 +238,7 @@ async def main(kind: JobKind) -> None:
                     await asyncio.gather(
                         run_worker(db, redis, work, concurrency, stop, alive_file=alive_file),
                         discovery.serve(db, redis, secrets, stop),
+                        poller.serve(db, redis, host, stop, settings.gitlab_poll_interval_s),
                     )
     finally:
         await redis.aclose()

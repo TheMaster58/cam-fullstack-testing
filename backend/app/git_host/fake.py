@@ -126,7 +126,7 @@ class FakeGitHost:
         done = await self._git.ok("commit-tree", tree, *parents, "-F", "-", stdin=message, env=_WHO)
         await self._git.ok("update-ref", f"refs/heads/{mr.target_branch}", done.text, target)
         await self.delete_branch(mr.source_branch)
-        merged = replace(mr, state=MRState.merged, merge_sha=done.text)
+        merged = replace(mr, state=MRState.merged, merge_sha=done.text, decided_by="fake")
         self._entry(iid).mr = merged
         return merged
 
@@ -138,7 +138,7 @@ class FakeGitHost:
         entry = self._entry(iid)
         if entry.mr.state == MRState.merged:
             raise GitHostError(409, "conflict", "The merge request is already merged")
-        entry.mr = replace(entry.mr, state=MRState.closed)
+        entry.mr = replace(entry.mr, state=MRState.closed, decided_by="fake")
 
     async def rebase(self, iid: int) -> None:
         mr = await self.get_mr(iid)

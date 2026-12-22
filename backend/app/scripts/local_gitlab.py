@@ -15,7 +15,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -106,9 +106,12 @@ class Admin:
         token = self.call("POST", path, name="tests", scopes=["api"], expires_at=tomorrow)["token"]
         return str(token)
 
-    def delete_projects(self, prefix: str) -> None:
+    def delete_projects(self, prefix: str, older_than: timedelta) -> None:
+        """Not the newest ones: they may belong to tests that run at the same time."""
+        limit = datetime.now(UTC) - older_than
         for project in self.call("GET", f"/projects?search={prefix}&per_page=100"):
-            if project["path"].startswith(prefix) and not project.get("marked_for_deletion_on"):
+            old = datetime.fromisoformat(project["created_at"]) < limit
+            if old and project["path"].startswith(prefix) and not project.get("marked_for_deletion_on"):
                 self.call("DELETE", f"/projects/{project['id']}")
 
     def close(self) -> None:

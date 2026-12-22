@@ -234,7 +234,7 @@ async def test_no_rerun_after_the_merge_request_was_merged(studio: Studio) -> No
         await studio.host.merge(step.mr_iid, "M", step.head_sha)
         with pytest.raises(Exception, match="merged"):
             await studio.rerun(step, "More")
-    assert await studio.statuses(run_id) == ("awaiting_review", ["in_review"])
+    assert await studio.statuses(run_id) == ("completed", ["merged"])
 
 
 async def test_a_revoked_token(studio: Studio) -> None:

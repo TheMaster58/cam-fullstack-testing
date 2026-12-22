@@ -320,6 +320,7 @@ def _to_mr(data: dict[str, Any]) -> MR:
         problem = _PROBLEMS.get(status, f"GitLab does not allow it yet ({status.replace('_', ' ')})")
     if data["has_conflicts"]:
         problem = _PROBLEMS["conflict"]
+    who = {"merged": data.get("merge_user") or data.get("merged_by"), "closed": data.get("closed_by")}
     return MR(
         iid=data["iid"],
         state=MRState(data["state"]) if data["state"] != "locked" else MRState.opened,
@@ -333,6 +334,7 @@ def _to_mr(data: dict[str, Any]) -> MR:
         problem=problem,
         # merge_commit_sha is missing in projects that only fast-forward
         merge_sha=(data.get("merge_commit_sha") or data["sha"]) if data["state"] == "merged" else None,
+        decided_by=(who.get(data["state"]) or {}).get("username"),
     )
 
 

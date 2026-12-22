@@ -35,7 +35,7 @@ from app.redact import Redactor
 from app.reviews import close_mr
 from app.rules import allowed, check_changes, check_links, find_secrets
 from app.runs import lock_run
-from app.step_files import StepText, describe, describe_attempt, hide_tokens, to_yaml
+from app.step_files import StepText, describe, describe_attempt, hide_tokens, step_folder, to_yaml
 from app.tokens import RunKeys, Tokens
 from app.tools import Kit, RunExtras
 
@@ -73,7 +73,7 @@ class _Plan:
         return self.steps[-1].branch
 
     def folder(self, step: RunStep) -> str:
-        return f"{self.runs_path}/{step.position:02}-{step.agent_name}"
+        return step_folder(self.runs_path, step)
 
     @property
     def folders(self) -> list[str]:

@@ -478,6 +478,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Steps
+         * @description The agents of a generate run, in order.
+         */
+        get: operations["get_steps_api_runs__run_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/results": {
         parameters: {
             query?: never;
@@ -588,6 +608,157 @@ export interface paths {
         get: operations["events_api_runs__run_id__events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Step */
+        get: operations["get_step_api_steps__step_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment */
+        post: operations["comment_api_steps__step_id__comment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge
+         * @description Approves the step. The next one starts, or the run is completed.
+         */
+        post: operations["merge_api_steps__step_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Changes
+         * @description The agent works on the same merge request again.
+         */
+        post: operations["request_changes_api_steps__step_id__request_changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rerun
+         * @description After a failure, or in review. `fresh` starts again from the newest main branch.
+         */
+        post: operations["rerun_api_steps__step_id__rerun_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Closes the merge request and ends the run.
+         */
+        post: operations["reject_api_steps__step_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/rebase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebase */
+        post: operations["rebase_api_steps__step_id__rebase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{step_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit
+         * @description Commits a changed or new file to the merge request.
+         */
+        post: operations["edit_api_steps__step_id__edit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1110,6 +1281,41 @@ export interface components {
              */
             finished_at: string;
         };
+        /** ChangesIn */
+        ChangesIn: {
+            /**
+             * Feedback
+             * @default
+             */
+            feedback: string;
+            /**
+             * Include Mr Comments
+             * @default false
+             */
+            include_mr_comments: boolean;
+        };
+        /** CommentIn */
+        CommentIn: {
+            /** Body */
+            body: string;
+        };
+        /** CommentOut */
+        CommentOut: {
+            /** Author */
+            author: string;
+            /** Body */
+            body: string;
+            /** Path */
+            path: string | null;
+            /** Line */
+            line: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            via: components["schemas"]["ReviewedVia"];
+        };
         /** CustomToolOut */
         CustomToolOut: {
             /** Name */
@@ -1127,6 +1333,20 @@ export interface components {
             tools: components["schemas"]["McpToolOut"][];
             /** Missing */
             missing: components["schemas"]["MissingToolOut"][];
+        };
+        /** EditIn */
+        EditIn: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+            /** Base Sha */
+            base_sha: string;
+        };
+        /** EditOut */
+        EditOut: {
+            /** Head Sha */
+            head_sha: string;
         };
         /** EnvironmentIn */
         EnvironmentIn: {
@@ -1181,6 +1401,22 @@ export interface components {
              */
             color: "gray" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "grape";
         };
+        /** FileDiffOut */
+        FileDiffOut: {
+            /** Path */
+            path: string;
+            /** Old Path */
+            old_path: string;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "modified" | "deleted" | "renamed";
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** FileOut */
         FileOut: {
             /** Path */
@@ -1227,6 +1463,13 @@ export interface components {
              * @enum {string}
              */
             migrations: "ok" | "outdated" | "error";
+            /**
+             * Gitlab
+             * @enum {string}
+             */
+            gitlab: "ok" | "error";
+            /** Gitlab Problem */
+            gitlab_problem: string | null;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -1242,6 +1485,11 @@ export interface components {
          * @enum {string}
          */
         JobKind: "generate" | "execute";
+        /**
+         * MRState
+         * @enum {string}
+         */
+        MRState: "opened" | "merged" | "closed";
         /**
          * McpServerIn
          * @description local: `command`, `args` and `env`. http and sse: `url` and `headers`.
@@ -1330,6 +1578,23 @@ export interface components {
             input_schema: {
                 [key: string]: unknown;
             };
+        };
+        /** MergeIn */
+        MergeIn: {
+            /** Head Sha */
+            head_sha: string;
+        };
+        /** MergeRequestOut */
+        MergeRequestOut: {
+            state: components["schemas"]["MRState"];
+            /** Sha */
+            sha: string;
+            /** Draft */
+            draft: boolean;
+            /** Has Conflicts */
+            has_conflicts: boolean;
+            /** Problem */
+            problem: string | null;
         };
         /** MissingToolOut */
         MissingToolOut: {
@@ -1550,6 +1815,16 @@ export interface components {
              */
             created_at: string;
         };
+        /** RerunIn */
+        RerunIn: {
+            /** Feedback */
+            feedback?: string | null;
+            /**
+             * Fresh
+             * @default false
+             */
+            fresh: boolean;
+        };
         /** ResultOut */
         ResultOut: {
             /**
@@ -1584,6 +1859,11 @@ export interface components {
          * @enum {string}
          */
         ResultStatus: "passed" | "failed" | "flaky" | "skipped" | "not_run";
+        /**
+         * ReviewedVia
+         * @enum {string}
+         */
+        ReviewedVia: "app" | "gitlab";
         /**
          * Role
          * @enum {string}
@@ -1820,6 +2100,104 @@ export interface components {
              */
             updated_at: string;
         };
+        /** StepDetailsOut */
+        StepDetailsOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Run Id */
+            run_id: number;
+            /** Position */
+            position: number;
+            /** Step Name */
+            step_name: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Requires Approval */
+            requires_approval: boolean;
+            status: components["schemas"]["StepStatus"];
+            /** Attempt */
+            attempt: number;
+            /** Feedback */
+            feedback: string | null;
+            /** Error */
+            error: string | null;
+            /** Branch */
+            branch: string | null;
+            /** Mr Iid */
+            mr_iid: number | null;
+            /** Mr Url */
+            mr_url: string | null;
+            /** Merge Sha */
+            merge_sha: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            reviewed_via: components["schemas"]["ReviewedVia"] | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Output Md */
+            output_md: string | null;
+            /** Prompt Version Ids */
+            prompt_version_ids: {
+                [key: string]: string;
+            } | null;
+            mr: components["schemas"]["MergeRequestOut"] | null;
+            /** Diff */
+            diff: components["schemas"]["FileDiffOut"][];
+            /** Comments */
+            comments: components["schemas"]["CommentOut"][];
+            /** Git Problem */
+            git_problem: string | null;
+        };
+        /** StepOut */
+        StepOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Run Id */
+            run_id: number;
+            /** Position */
+            position: number;
+            /** Step Name */
+            step_name: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Requires Approval */
+            requires_approval: boolean;
+            status: components["schemas"]["StepStatus"];
+            /** Attempt */
+            attempt: number;
+            /** Feedback */
+            feedback: string | null;
+            /** Error */
+            error: string | null;
+            /** Branch */
+            branch: string | null;
+            /** Mr Iid */
+            mr_iid: number | null;
+            /** Mr Url */
+            mr_url: string | null;
+            /** Merge Sha */
+            merge_sha: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            reviewed_via: components["schemas"]["ReviewedVia"] | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /**
+         * StepStatus
+         * @enum {string}
+         */
+        StepStatus: "waiting" | "queued" | "running" | "in_review" | "merged" | "failed" | "rejected" | "cancelled";
         /** SuiteIn */
         SuiteIn: {
             /** Name */
@@ -3108,6 +3486,37 @@ export interface operations {
             };
         };
     };
+    get_steps_api_runs__run_id__steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_results_api_runs__run_id__results_get: {
         parameters: {
             query?: never;
@@ -3280,6 +3689,272 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_step_api_steps__step_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDetailsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comment_api_steps__step_id__comment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_api_steps__step_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_changes_api_steps__step_id__request_changes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_api_steps__step_id__rerun_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RerunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_steps__step_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebase_api_steps__step_id__rebase_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_api_steps__step_id__edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     gitlab_token: SecretStr | None = None
     gitlab_webhook_secret: SecretStr | None = None
     gitlab_webhook_url: str | None = None  # how GitLab reaches us; None: only polling
+    gitlab_poll_interval_s: int = Field(60, ge=1)
     gitlab_default_branch: str = "main"
     gitlab_ca_bundle: str | None = None  # file with the company's certificate authority
     git_bot_name: str = "CAM Fullstack Testing Bot"

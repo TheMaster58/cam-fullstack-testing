@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import AsyncIterator, Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Protocol
 
@@ -90,7 +91,7 @@ class GitLabReviewer:
 def gitlab_admin() -> Iterator[local_gitlab.Admin]:
     local_gitlab.wait_until_ready()
     with local_gitlab.admin() as admin:
-        admin.delete_projects("test-")
+        admin.delete_projects("test-", timedelta(hours=1))
         yield admin
 
 

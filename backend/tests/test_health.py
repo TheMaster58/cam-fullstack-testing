@@ -9,7 +9,14 @@ from app.main import create_app
 from app.routers.health import check_health
 from tests.conftest import make_client
 
-OK = {"status": "ok", "database": "ok", "redis": "ok", "migrations": "ok"}
+OK = {
+    "status": "ok",
+    "database": "ok",
+    "redis": "ok",
+    "migrations": "ok",
+    "gitlab": "ok",
+    "gitlab_problem": None,
+}
 
 
 async def test_healthy(client: httpx.AsyncClient) -> None:

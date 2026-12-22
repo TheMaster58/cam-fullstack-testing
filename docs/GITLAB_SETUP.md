@@ -71,7 +71,7 @@ The script is idempotent: each step is skipped if it is already done. It:
 
 ### A7. Automated tests
 - `pytest` (default) uses `FakeGitHost`, which keeps merge requests in memory and does real merges in a local Git repository. No GitLab is needed.
-- `pytest -m gitlab` runs the same tests against the local container, plus a real webhook and the bootstrap script. They need only a running container, and use projects of their own whose names start with `test-`.
+- `pytest -m gitlab` runs the same tests against the local container, plus a real webhook, the bootstrap script and the smoke test of A6 with scripted agents. They need only a running container, and use projects of their own whose names start with `test-`.
 
 ---
 

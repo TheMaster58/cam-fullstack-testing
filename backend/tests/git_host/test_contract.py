@@ -135,3 +135,12 @@ async def test_mistakes(remote: Remote) -> None:
     with pytest.raises(GitHostError) as caught:
         await remote.host.open_mr(branch, remote.target, "Again", "", [])
     assert caught.value.status == 409
+
+
+async def test_who_decided(remote: Remote) -> None:
+    for decide in ("merge", "close"):
+        branch, sha = await remote.push({f"{decide}.txt": "1\n"})
+        mr = await remote.host.open_mr(branch, remote.target, decide, "", [])
+        assert mr.decided_by is None
+        await (remote.host.merge(mr.iid, "M", sha) if decide == "merge" else remote.host.close(mr.iid))
+        assert (await remote.host.get_mr(mr.iid)).decided_by

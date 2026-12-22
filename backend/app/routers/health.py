@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy import text
 
+from app import poller
 from app.db import Database, migrations_current
 
 router = APIRouter(tags=["health"])
@@ -22,6 +23,9 @@ class Health(BaseModel):
     database: Literal["ok", "error"]
     redis: Literal["ok", "error"]
     migrations: Literal["ok", "outdated", "error"]
+    # Only for information: without GitLab, the app itself still works
+    gitlab: Literal["ok", "error"]
+    gitlab_problem: str | None
 
 
 @router.get("/health", responses={503: {"model": Health}})
@@ -41,14 +45,26 @@ async def check_health(db: Database, redis: Redis) -> Health:
     async def ping() -> bool:
         return bool(await redis.ping())
 
-    database, cache, migrations = await asyncio.gather(
-        _try("database", query()), _try("redis", ping()), _try("migrations", migrations_current(db))
+    async def problem() -> str | None:
+        try:
+            async with asyncio.timeout(_TIMEOUT_S):
+                return await poller.last_problem(redis)
+        except TimeoutError:
+            return None
+
+    database, cache, migrations, gitlab_problem = await asyncio.gather(
+        _try("database", query()),
+        _try("redis", ping()),
+        _try("migrations", migrations_current(db)),
+        problem(),
     )
     return Health(
         status="ok" if database and cache and migrations else "error",
         database="ok" if database else "error",
         redis="ok" if cache else "error",
         migrations={True: "ok", False: "outdated", None: "error"}[migrations],
+        gitlab="error" if gitlab_problem else "ok",
+        gitlab_problem=gitlab_problem,
     )
 
 

@@ -25,11 +25,13 @@ from app.models import (
     ResultStatus,
     Run,
     RunStatus,
+    RunStep,
     TestResult,
     TestSuite,
     User,
 )
 from app.routers.common import Out
+from app.routers.steps import StepOut
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 _KEEP_ALIVE_S = 15
@@ -157,6 +159,13 @@ async def get_run(run_id: int, user: CurrentUser, db: Db) -> RunOut:
     if not found:
         raise AppError(404, "not_found", f"Run #{run_id} not found")
     return found[0]
+
+
+@router.get("/{run_id}/steps")
+async def get_steps(run_id: int, user: CurrentUser, db: Db) -> list[StepOut]:
+    """The agents of a generate run, in order."""
+    rows = await db.scalars(select(RunStep).where(RunStep.run_id == run_id).order_by(RunStep.position))
+    return [StepOut.model_validate(row) for row in rows]
 
 
 @router.get("/{run_id}/results")

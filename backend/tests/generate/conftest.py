@@ -48,6 +48,11 @@ class Studio(World):
         run = await self.ok("POST", f"/suites/{self.suite_row['id']}/generate", body)
         return int(run["id"])
 
+    async def with_secret(self) -> None:
+        await self.secret()
+        values = {"base_url": "http://localhost:9/api", "auth_type": "static_bearer"}
+        await self.settings(values | {"auth_secret": "ORDERS_SECRET"})
+
     @property
     def db(self) -> Any:
         return self.app.state.db
@@ -85,6 +90,22 @@ class Studio(World):
         async with self.db.session() as session:
             user = await session.scalar(select(User).limit(1))
         await request_rerun(self.db, self.host, step.id, user, feedback=feedback, fresh=fresh)
+
+    async def review(self, files: dict[str, str] | None = None, *, run_id: int = 0, position: int = 1) -> Any:
+        """A step in review, without a worker: its agent has pushed `files`. Returns the step."""
+        run_id = run_id or await self.generate()
+        step = (await self.steps(run_id))[position - 1]
+        async with self.db.begin() as session:
+            await orchestrator.step_started(session, step.id)
+        await self.repo.fetch()
+        sha = await self.push(files or {"products/orders/a.md": "one\n"}, branch=step.branch)
+        mr = await self.host.open_mr(step.branch, "main", step.agent_name, "", [])
+        done = cam.StepResult(
+            position, step.step_name, step.agent_name, "The **plan**", {}, {}, True, None, 5
+        )
+        async with self.db.begin() as session:
+            assert await orchestrator.step_pushed(session, step.id, mr, sha, [done])
+        return (await self.steps(run_id))[position - 1]
 
     async def content(self, ref: str = "main") -> dict[str, str]:
         await self.repo.fetch()
