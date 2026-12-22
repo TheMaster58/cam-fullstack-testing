@@ -1,6 +1,6 @@
-# Cognitest
+# CAM Fullstack Testing
 
-AI agents write Playwright tests in BDD format, QA engineers review each agent's output as a GitLab merge request, and Cognitest runs the tests and keeps the results.
+AI agents write Playwright tests in BDD format, QA engineers review each agent's output as a GitLab merge request, and CAM Fullstack Testing runs the tests and keeps the results.
 
 | Folder | Contents |
 |---|---|

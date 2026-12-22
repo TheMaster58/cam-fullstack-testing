@@ -1,16 +1,16 @@
-# Cognitest: Design Plan
+# CAM Fullstack Testing: Design Plan
 
-Cognitest is a platform where **AI agents write Playwright tests in BDD format (playwright-bdd)** for every product line in the organization. A QA engineer **reviews each agent's output as a GitLab merge request** before the next agent runs. Cognitest then **runs the tests** (API and UI) against configurable environments and **stores the results**.
+CAM Fullstack Testing is a platform where **AI agents write Playwright tests in BDD format (playwright-bdd)** for every product line in the organization. A QA engineer **reviews each agent's output as a GitLab merge request** before the next agent runs. CAM Fullstack Testing then **runs the tests** (API and UI) against configurable environments and **stores the results**.
 
-- **Agents:** run on the GitHub Copilot SDK with the signed-in user's GitHub identity. Their configuration (agents, sub-agents, prompts, tools, skills, MCP servers, scripts) comes from **CAM** ([../cam/PLAN.md](../cam/PLAN.md)).
-- **Test code and every agent output:** stored in a separate GitLab repository, **`cognitest-artifacts`** (§6).
+- **Agents:** run on the GitHub Copilot SDK with the signed-in user's GitHub identity. Their configuration (agents, sub-agents, prompts, tools, skills, MCP servers, scripts) comes from **CAM** ([CAM design](https://github.com/TheMaster58/cam/blob/main/PLAN.md)).
+- **Test code and every agent output:** stored in a separate GitLab repository, **`cam-fullstack-testing-artifacts`** (§6).
 - **GitLab setup for local development and for moving to enterprise GitLab:** [docs/GITLAB_SETUP.md](docs/GITLAB_SETUP.md).
 
 ---
 
 ## 1. Responsibilities
 
-| Cognitest owns | Comes from CAM |
+| CAM Fullstack Testing owns | Comes from CAM |
 |---|---|
 | GitHub OAuth SSO, sessions, roles | Agent, prompt, skill, MCP, script and pipeline models + migrations |
 | Products, services, **environments** (dev/QA/UAT/…), suites | Secrets encryption (also used for environment credentials) |
@@ -25,8 +25,8 @@ Cognitest is a platform where **AI agents write Playwright tests in BDD format (
 
 | Run kind | What happens | Output |
 |---|---|---|
-| **Generate** | An agent pipeline writes or updates `.feature` files, step definitions, test plans and notes. **Every step ends with an MR** in `cognitest-artifacts`. The next step starts **only after that MR is merged**. | Merged test code + per-step agent outputs in GitLab |
-| **Execute** | Playwright runs the tests from a commit of `cognitest-artifacts` (default: the latest `main`) against a chosen **environment**. No LLM is involved. | Per-scenario results in Postgres + reports, traces and screenshots on the artifacts volume |
+| **Generate** | An agent pipeline writes or updates `.feature` files, step definitions, test plans and notes. **Every step ends with an MR** in `cam-fullstack-testing-artifacts`. The next step starts **only after that MR is merged**. | Merged test code + per-step agent outputs in GitLab |
+| **Execute** | Playwright runs the tests from a commit of `cam-fullstack-testing-artifacts` (default: the latest `main`) against a chosen **environment**. No LLM is involved. | Per-scenario results in Postgres + reports, traces and screenshots on the artifacts volume |
 
 ---
 
@@ -37,7 +37,7 @@ flowchart LR
     UI[React SPA] -->|REST + SSE| API[FastAPI]
     API --> PG[(Postgres)]
     API --> R[(Redis)]
-    GL[GitLab<br/>cognitest-artifacts] -->|MR webhooks| API
+    GL[GitLab<br/>cam-fullstack-testing-artifacts] -->|MR webhooks| API
     API -->|MR API: diff, notes, merge| GL
     WA[worker-agents] -->|clone / push branch / open MR| GL
     WA -->|cam.run_step| SDK[Copilot SDK]
@@ -57,16 +57,16 @@ flowchart LR
   - `worker-agents`: takes `generate` jobs, which run **one pipeline step per job**.
   - `worker-tests`: takes `execute` jobs.
 - **Job queue:** a `jobs` table in Postgres (`FOR UPDATE SKIP LOCKED`). A job is created in the same transaction as the state change that needs it, so a run can never wait for a job that was lost. Redis holds only sessions, cached tokens and live events.
-- **Repo cache:** each worker keeps a bare mirror of `cognitest-artifacts` (`/data/repo-cache`). For each job it runs `git fetch`, then `git worktree add <workdir> <sha>`, so jobs never do a full clone.
+- **Repo cache:** each worker keeps a bare mirror of `cam-fullstack-testing-artifacts` (`/data/repo-cache`). For each job it runs `git fetch`, then `git worktree add <workdir> <sha>`, so jobs never do a full clone.
 - **Git provider layer** (`app/git_host/`): a small `GitHost` interface with a `GitLabHost` implementation (python-gitlab) and an in-memory `FakeGitHost` for automated tests. Nothing else in the app calls GitLab directly, which makes the move to enterprise GitLab a configuration change (see the GitLab setup doc).
 
 ---
 
-## 4. Cognitest repo layout
+## 4. CAM Fullstack Testing repo layout
 
 One Git repo (monorepo) with a `backend` and a `frontend` folder. Each has its own dependencies, tests and Docker image.
 ```
-cognitest/
+cam-fullstack-testing/
 ├── docker-compose.yml              # postgres, redis, api, worker-agents, worker-tests, web
 │                                   # + profile "gitlab": local GitLab CE for development
 ├── .github/workflows/ci.yml        # backend and frontend jobs
@@ -75,7 +75,7 @@ cognitest/
 │   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, python-gitlab, copilot-agent-manager @ git+...
 │   ├── Dockerfile                  # targets: api, worker
 │   ├── alembic.ini  migrations/
-│   ├── artifacts_template/         # initial contents of cognitest-artifacts (pushed by the bootstrap script)
+│   ├── artifacts_template/         # initial contents of cam-fullstack-testing-artifacts (pushed by the bootstrap script)
 │   ├── app/
 │   │   ├── main.py, config.py, db.py, models.py
 │   │   ├── auth/                   # GitHub OAuth, sessions, roles
@@ -112,7 +112,7 @@ class GitHost(Protocol):
 
 ## 5. Environments, products and services
 
-Environments are **configured in the Cognitest UI**. The same environments apply to API testing and to UI testing.
+Environments are **configured in the CAM Fullstack Testing UI**. The same environments apply to API testing and to UI testing.
 
 ```mermaid
 erDiagram
@@ -131,24 +131,24 @@ erDiagram
 
 **In the UI:** an *Environments* page manages the global list. A product's *Services* tab shows a grid of **services × environments**, where each cell holds the URL, auth settings and credentials (picked from secrets) plus a *Test connection* button.
 
-**At run time:** the user picks an environment (the suite has a default). Cognitest resolves every service of the product for that environment and passes the result to Playwright as `COGNITEST_ENV` and `services.json` (names → base URLs, with no secrets). Gherkin stays environment-independent:
+**At run time:** the user picks an environment (the suite has a default). CAM Fullstack Testing resolves every service of the product for that environment and passes the result to Playwright as `CFT_ENV` and `services.json` (names → base URLs, with no secrets). Gherkin stays environment-independent:
 `Given I am authenticated to "orders-api"` resolves to the orders-api URL and token **of the selected environment**. Generate runs also take an environment, which the agents use when exploring the app or API (default `qa`). Production environments are not allowed there.
 
 ---
 
-## 6. The `cognitest-artifacts` GitLab repository
+## 6. The `cam-fullstack-testing-artifacts` GitLab repository
 
-This repo holds all **test code** and **every agent's output**. It is also a working Playwright-BDD project: `npm ci && PRODUCT=orders COGNITEST_ENV=qa npx bddgen && npx playwright test` works from a checkout, which makes local debugging and a future CI job possible.
+This repo holds all **test code** and **every agent's output**. It is also a working Playwright-BDD project: `npm ci && PRODUCT=orders CFT_ENV=qa npx bddgen && npx playwright test` works from a checkout, which makes local debugging and a future CI job possible.
 
 ```
-cognitest-artifacts/
+cam-fullstack-testing-artifacts/
 ├── README.md                              # what this repo is; never edit test code without an MR
 ├── CODEOWNERS                             # optional: QA owners per products/<slug>/
 ├── .gitlab/
 │   └── merge_request_templates/
-│       └── agent-step.md                  # template Cognitest fills for every agent MR
+│       └── agent-step.md                  # template CAM Fullstack Testing fills for every agent MR
 ├── package.json  package-lock.json        # @playwright/test, playwright-bdd (pinned)
-├── playwright.config.ts                   # defineBddConfig; reads PRODUCT and COGNITEST_ENV
+├── playwright.config.ts                   # defineBddConfig; reads PRODUCT and CFT_ENV
 ├── tsconfig.json
 ├── common/                                # shared framework; changed only by humans (CODEOWNERS)
 │   ├── fixtures.ts                        # services.json loader, authed API context, UI login
@@ -166,7 +166,7 @@ cognitest-artifacts/
         └── runs/                          # agent outputs, one folder per generate run
             └── 2026-12-21_r142_orders-smoke/
                 ├── run.yaml               # run id, suite, environment, triggered_by, pipeline,
-                │                          # input, link to Cognitest
+                │                          # input, link to CAM Fullstack Testing
                 ├── 01-test-planner/
                 │   ├── step.yaml          # agent, prompt version ids, attempt, MR link, reviewer
                 │   ├── output.md          # agent's final message
@@ -180,7 +180,7 @@ cognitest-artifacts/
                     └── output.md
 ```
 
-**Rules that Cognitest enforces before pushing a step**
+**Rules that CAM Fullstack Testing enforces before pushing a step**
 - An agent may change only `products/<its product>/**` (test code and `test-data/`) and its own folder `products/<slug>/runs/<run>/<NN-step>/`. Anything else (`common/`, other products, `package.json`) makes the step fail with a clear error, and the agent is told why in the re-run feedback.
 - `npx bddgen` must succeed on the result (Gherkin and step wiring are valid) before the MR is opened.
 - No secrets: the diff is scanned for known secret values and token-like patterns. If any are found, the step fails.
@@ -188,9 +188,9 @@ cognitest-artifacts/
 **What does not go into Git:** execution outputs (HTML reports, traces, videos, screenshots) are large binaries that change on every run. They stay on the artifacts volume with results in Postgres (§9). A generate step's `playwright-summary.json` is small text and is committed.
 
 **Branches and MRs**
-- Step branch: `cognitest/r<run_id>/<NN>-<agent>`, created from the **current `main`**, which already contains the merged output of the previous step.
-- MR title: `[Cognitest] orders-smoke · step 2/3 bdd-writer · run #142`. Labels: `cognitest`, `product::orders`, `step::bdd-writer`.
-- The MR description comes from `agent-step.md`: agent summary (`output.md`), changed files, `bddgen` and `run_playwright` results, prompt versions, environment, a link to the step in Cognitest, and *how to review* instructions.
+- Step branch: `cam-fullstack-testing/r<run_id>/<NN>-<agent>`, created from the **current `main`**, which already contains the merged output of the previous step.
+- MR title: `[CAM Fullstack Testing] orders-smoke · step 2/3 bdd-writer · run #142`. Labels: `cam-fullstack-testing`, `product::orders`, `step::bdd-writer`.
+- The MR description comes from `agent-step.md`: agent summary (`output.md`), changed files, `bddgen` and `run_playwright` results, prompt versions, environment, a link to the step in CAM Fullstack Testing, and *how to review* instructions.
 - A re-run after feedback **adds a commit to the same branch**: the agent continues from its earlier work and the reviewer's edits, and the MR, its discussion and its review history stay in one place. Only *Re-run on latest main* starts over and force-pushes.
 - `main` is protected: no direct pushes and merges only through MRs. Execute runs always use a commit on `main`.
 
@@ -206,7 +206,7 @@ stateDiagram-v2
     running --> step_failed: agent error / rule violation / bddgen fails
     step_failed --> queued: user re-runs (optional feedback)
     in_review --> queued: "Request changes" (feedback) → re-run step N, same MR
-    in_review --> merged: MR merged (Cognitest or GitLab UI)
+    in_review --> merged: MR merged (CAM Fullstack Testing or GitLab UI)
     merged --> queued: next step N+1
     merged --> completed: last step
     in_review --> rejected: MR closed / "Reject"
@@ -218,34 +218,34 @@ stateDiagram-v2
 1. Fetch the mirror and create a worktree at `origin/main`, on a new step branch. For a re-run with feedback, use the existing step branch instead, so the agent improves its earlier work.
 2. Call `cam.run_step(...)` with `input` = suite spec + user instructions, `previous_output` = the previous step's `output.md`, `feedback` (for a re-run), the environment, and the run's `extras`.
 3. Write `run.yaml`, `step.yaml` and `output.md` into the step folder, then apply the rules in §6.
-4. Commit as **Cognitest Bot** (with a `Triggered-by: <github login>` trailer), push the branch, then open or update the MR. While a re-run is in progress the MR is a **draft**, so nobody can merge it in GitLab by mistake.
+4. Commit as **CAM Fullstack Testing Bot** (with a `Triggered-by: <github login>` trailer), push the branch, then open or update the MR. While a re-run is in progress the MR is a **draft**, so nobody can merge it in GitLab by mistake.
 5. Set step `in_review` and the run `awaiting_review`, and notify the triggering user (in-app; email or Slack later).
 
 The worker is **not blocked** while a review is pending. Review can take hours, so the run state lives only in Postgres and the step job ends after pushing.
 
-**Reviewing in Cognitest** (step view):
+**Reviewing in CAM Fullstack Testing** (step view):
 - What the reviewer sees:
   - the agent's output (`output.md`, rendered)
   - the full event timeline (messages, tool calls, `run_playwright` results)
   - the MR diff (from `GitHost.mr_diff`)
-  - comments from GitLab and from Cognitest, side by side
+  - comments from GitLab and from CAM Fullstack Testing, side by side
 - What the reviewer can do:
   - **Comment:** posted as a note on the MR.
-  - **Approve & merge:** Cognitest merges exactly the commit the reviewer saw, with the bot token. The merge message records `Reviewed-by: <github login> (via Cognitest)`.
+  - **Approve & merge:** CAM Fullstack Testing merges exactly the commit the reviewer saw, with the bot token. The merge message records `Reviewed-by: <github login> (via CAM Fullstack Testing)`.
   - **Request changes:** feedback text, plus optionally the unresolved MR discussions, is posted to the MR, and step N is re-run with `feedback`.
   - **Edit directly:** a small Monaco editor commits a fix to the same branch, which is useful for small tweaks. The commit author is the bot, with a `Co-authored-by` trailer for the reviewer's GitHub login.
   - **Reject:** closes the MR and stops the run.
 
 **Reviewing in GitLab:** the reviewer opens the MR link and reviews and merges there as usual.
 - **Webhook** `POST /api/webhooks/gitlab` (verified with `X-Gitlab-Token`): merge request events with `action=merge` advance the run; `action=close` marks it rejected.
-- A **poller** (in `worker-agents`, every 60s) checks every open Cognitest MR as a fallback for when webhooks cannot reach Cognitest (a common situation with enterprise GitLab). Both paths use the same idempotent `orchestrator.on_mr_state(...)`.
-- To request changes from GitLab: leave comments on the MR and click **Re-run with MR comments** in Cognitest. It collects the unresolved discussions as `feedback`.
+- A **poller** (in `worker-agents`, every 60s) checks every open CAM Fullstack Testing MR as a fallback for when webhooks cannot reach CAM Fullstack Testing (a common situation with enterprise GitLab). Both paths use the same idempotent `orchestrator.on_mr_state(...)`.
+- To request changes from GitLab: leave comments on the MR and click **Re-run with MR comments** in CAM Fullstack Testing. It collects the unresolved discussions as `feedback`.
 
 **After a merge:** step N+1 is queued automatically. If step N was the last step, the run is `completed`, and the user can choose **Run tests now** (an execute run at the merge SHA in the chosen environment).
 
 **Conflicts:** if `main` has moved and the MR conflicts (because two runs touched the same files), the step view shows it with two options: **Rebase** (GitLab rebase API) or **Re-run on latest main**.
 
-**Gate configuration:** the gate is CAM's `requires_approval` flag for each pipeline step. Cognitest's seed pipelines set it on every step, as requested. An admin can turn it off for a step, for example a formatting step, and that step then shares the next step's MR: the same job runs both steps on one branch. The last step always ends with an MR.
+**Gate configuration:** the gate is CAM's `requires_approval` flag for each pipeline step. CAM Fullstack Testing's seed pipelines set it on every step, as requested. An admin can turn it off for a step, for example a formatting step, and that step then shares the next step's MR: the same job runs both steps on one branch. The last step always ends with an MR.
 
 ---
 
@@ -311,10 +311,10 @@ Feature: Orders API
 
 ## 9. Execute run (Playwright runs tests and results are stored)
 
-1. A user triggers `POST /suites/{id}/runs {environment_id, ref?}`, where `ref` defaults to `main`. Cognitest resolves it to a commit SHA and stores it on the run, so every result can be traced to exact test code.
+1. A user triggers `POST /suites/{id}/runs {environment_id, ref?}`, where `ref` defaults to `main`. CAM Fullstack Testing resolves it to a commit SHA and stores it on the run, so every result can be traced to exact test code.
 2. `worker-tests` creates a worktree at that SHA, links `node_modules`, and writes `services.json`. It sets these environment variables:
-   - `PRODUCT`, `COGNITEST_ENV`
-   - `COGNITEST_API_URL`, `COGNITEST_RUN_KEY`
+   - `PRODUCT`, `CFT_ENV`
+   - `CFT_API_URL`, `CFT_RUN_KEY`
    - the environment's `env` values (secrets resolved and redacted in logs)
 3. It runs `npx bddgen && npx playwright test --project <api|ui> --grep "<suite tags>"` with a timeout, in its own process group so it can be cancelled. Progress lines become run events for the live view.
 4. It parses `report.json` into `test_results` and sets the status and totals. Reports, traces, screenshots and videos go to `ARTIFACTS_DIR/{run_id}/` and are served at `/api/runs/{id}/artifacts/...`. A cron job removes them after `ARTIFACT_RETENTION_DAYS`, while result rows are kept for trends.
@@ -324,7 +324,7 @@ Feature: Orders API
 
 ## 10. Authentication: GitHub OAuth SSO
 
-**Decision:** auth lives in **Cognitest**, not CAM. CAM only receives a `token_provider`.
+**Decision:** auth lives in **CAM Fullstack Testing**, not CAM. CAM only receives a `token_provider`.
 
 1. `GET /auth/login` redirects to GitHub `/login/oauth/authorize` with scopes `read:user user:email read:org` and a `state` value kept in Redis.
 2. `GET /auth/callback` checks `state`, exchanges the code for a `gho_…` user token, reads `/user`, and checks `ALLOWED_GITHUB_ORG` membership. If no organization is configured, only `ADMIN_GITHUB_LOGINS` can sign in.
@@ -336,7 +336,7 @@ Feature: Orders API
 
 **Copilot identity:** generate steps run on the **triggering user's** Copilot seat through their stored `gho_` token. A step that is re-run uses the token of whoever asked for the re-run.
 
-**GitLab identity:** Cognitest talks to GitLab with **one bot token** (project access token). Cognitest users are GitHub identities and do not need GitLab accounts to review in Cognitest. Their identity goes into merge messages and commit trailers. People who review in GitLab use their own GitLab accounts. An optional `users.gitlab_username` lets Cognitest assign them as MR reviewers.
+**GitLab identity:** CAM Fullstack Testing talks to GitLab with **one bot token** (project access token). CAM Fullstack Testing users are GitHub identities and do not need GitLab accounts to review in CAM Fullstack Testing. Their identity goes into merge messages and commit trailers. People who review in GitLab use their own GitLab accounts. An optional `users.gitlab_username` lets CAM Fullstack Testing assign them as MR reviewers.
 
 ---
 
@@ -377,7 +377,7 @@ sequenceDiagram
 
 ---
 
-## 12. Data model (Cognitest tables)
+## 12. Data model (CAM Fullstack Testing tables)
 
 | Table | Columns |
 |---|---|
@@ -385,7 +385,7 @@ sequenceDiagram
 | `environments`, `products`, `services`, `service_environments` | see §5 |
 | `test_suites` | `id, product_id, name, slug, kind (api\|ui\|mixed), tag_expression, default_environment_id, pipeline_id → cam_pipelines, spec text, destructive bool, created_by` |
 | `runs` | `id, kind (generate\|execute), suite_id, environment_id, triggered_by, status (queued\|running\|awaiting_review\|passed\|failed\|completed\|rejected\|error\|cancelled), commit_sha (execute), current_position (generate), runs_path (`products/<slug>/runs/<folder>`), totals jsonb, duration_ms, artifacts_path, summary, started_at, finished_at` |
-| `run_steps` | `id, run_id, position, agent_name, attempt, status (queued\|running\|in_review\|merged\|failed\|rejected), branch, mr_iid, mr_url, head_sha, merge_sha, output_md, feedback, prompt_version_ids jsonb, changed_files jsonb, reviewed_by, reviewed_via (cognitest\|gitlab), started_at, finished_at`, with `unique(run_id, position)` |
+| `run_steps` | `id, run_id, position, agent_name, attempt, status (queued\|running\|in_review\|merged\|failed\|rejected), branch, mr_iid, mr_url, head_sha, merge_sha, output_md, feedback, prompt_version_ids jsonb, changed_files jsonb, reviewed_by, reviewed_via (app\|gitlab), started_at, finished_at`, with `unique(run_id, position)` |
 | `test_results` | `id, run_id, project, feature_path, feature_name, scenario_name, tags[], status, duration_ms, retries, failed_step, error_message, attachments jsonb` |
 | `run_events` | `id, run_id, step_id (nullable), seq, type, agent, payload jsonb, created_at` |
 | `jobs` | `id, kind (generate\|execute), run_id, step_id (nullable), status (queued\|running\|done\|failed\|lost), claimed_by, heartbeat_at, error, created_at` |
@@ -454,6 +454,6 @@ The phases, their order and their tests are in [IMPLEMENTATION_PLAN.md](IMPLEMEN
 
 ## 18. Open items to confirm
 - Whether the org must approve the OAuth app. (Confirmed with CAM: a `gho_` token with the scopes in §10 can run Copilot sessions.)
-- Enterprise GitLab: whether **project access tokens** are allowed (otherwise a service account or a group token); whether **approval rules** are enforced (then Cognitest's *Approve & merge* must wait for human approvals in GitLab, since the bot cannot approve its own MR); and whether GitLab can reach Cognitest's webhook URL (otherwise the poller is the fallback).
-- Whether a GitLab CI job in `cognitest-artifacts` should also run the tests on merge (the repo layout already supports it).
+- Enterprise GitLab: whether **project access tokens** are allowed (otherwise a service account or a group token); whether **approval rules** are enforced (then CAM Fullstack Testing's *Approve & merge* must wait for human approvals in GitLab, since the bot cannot approve its own MR); and whether GitLab can reach CAM Fullstack Testing's webhook URL (otherwise the poller is the fallback).
+- Whether a GitLab CI job in `cam-fullstack-testing-artifacts` should also run the tests on merge (the repo layout already supports it).
 - Network reach from the workers to every environment, especially UAT.

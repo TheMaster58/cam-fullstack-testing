@@ -1,10 +1,10 @@
-# Cognitest: Implementation Plan (phase by phase)
+# CAM Fullstack Testing: Implementation Plan (phase by phase)
 
 > **For agentic workers:** implement one phase at a time with superpowers:executing-plans and superpowers:test-driven-development. Stop after each phase for the user's go-ahead.
 
-**Goal:** the platform described in [PLAN.md](PLAN.md): agents write BDD tests, people review each step as a GitLab MR, Cognitest runs the tests and keeps the results.
+**Goal:** the platform described in [PLAN.md](PLAN.md): agents write BDD tests, people review each step as a GitLab MR, CAM Fullstack Testing runs the tests and keeps the results.
 
-**Approach:** one repo with a `backend` and a `frontend` folder. Each phase ends with working, tested code, a commit and a tag. Test execution (Phases 5–10) comes before agents (11–16), so Cognitest is already useful with hand-written tests, and Copilot usage starts only in Phase 13.
+**Approach:** one repo with a `backend` and a `frontend` folder. Each phase ends with working, tested code, a commit and a tag. Test execution (Phases 5–10) comes before agents (11–16), so CAM Fullstack Testing is already useful with hand-written tests, and Copilot usage starts only in Phase 13.
 
 **Spec:** [PLAN.md](PLAN.md) and [docs/GITLAB_SETUP.md](docs/GITLAB_SETUP.md). `§` refers to PLAN.md.
 
@@ -49,7 +49,7 @@
 | Commits | One or more per phase, tagged `phase-N` |
 
 ### Local development
-- Postgres (5432) and Redis (6379) already run on this machine, so development uses them: databases `cognitest_dev` and `cognitest_test`. Compose brings its own and does **not** publish their ports, which avoids a clash.
+- Postgres (5432) and Redis (6379) already run on this machine, so development uses them: databases `cam_fullstack_testing_dev` and `cam_fullstack_testing_test`. Compose brings its own and does **not** publish their ports, which avoids a clash.
 - API and frontend run directly on Windows (`uv run`, `npm run dev`) for fast reloads. **Workers run in Docker**, as in production: process handling, users and shells differ on Windows.
 - GitLab CE needs about 4 GB of memory; Docker has 32 GB here.
 
@@ -71,7 +71,7 @@ Situations the design implies but that are easy to miss. Each has a test in the 
 1. **A worker dies in the middle of a job** (restart, crash): the run must not say "running" forever. → Phase 4
 2. **The branch changes between looking at a diff and pressing Approve:** the unseen commit must not be merged. → Phase 15
 3. **The same merge arrives twice** (webhook and poller, or a double click): the next step must start once. → Phase 15
-4. **Unreviewed test code tries to read Cognitest's own secrets:** it must not find them. → Phase 9
+4. **Unreviewed test code tries to read CAM Fullstack Testing's own secrets:** it must not find them. → Phase 9
 5. **The user's GitHub token was revoked while a run waited for review:** the step must fail with "sign in again", not a stack trace. → Phase 14
 
 ---
@@ -108,13 +108,13 @@ class Settings(BaseSettings): ...            # §15; refuses to start if a requi
 def get_settings() -> Settings
 # db.py
 def create_db(settings) -> Database          # .engine, .session() -> AsyncSession, .dispose()
-async def migrate(database_url: str) -> None # CAM's migrations first, then Cognitest's
+async def migrate(database_url: str) -> None # CAM's migrations first, then CAM Fullstack Testing's
 # main.py
 def create_app(settings: Settings) -> FastAPI
 ```
 
 **Rules**
-- Cognitest and CAM share one database with separate version tables (`alembic_version`, `cam_alembic_version`). Autogenerate ignores `cam_*` tables, while foreign keys may point to them.
+- CAM Fullstack Testing and CAM share one database with separate version tables (`alembic_version`, `cam_alembic_version`). Autogenerate ignores `cam_*` tables, while foreign keys may point to them.
 - `migrate` holds a Postgres advisory lock, so two containers starting together do not collide.
 - `GET /api/health` → `{"status", "database", "redis", "migrations"}`, and 503 if any is not `ok`. It never contains connection strings.
 
@@ -242,22 +242,22 @@ async def resolve_env(session, secrets, product_id, environment_id) -> dict[str,
 
 ## Phase 6: Playwright-BDD template
 
-**Goal:** the project that `cognitest-artifacts` starts with (§6, §8). It runs on its own, without Cognitest.
+**Goal:** the project that `cam-fullstack-testing-artifacts` starts with (§6, §8). It runs on its own, without CAM Fullstack Testing.
 
 **Files:** everything in `backend/artifacts_template/`, including `common/{fixtures,token}.ts`, `common/steps/{api,ui}.steps.ts`, `common/progress-reporter.ts`, `products/example/`
 
-**Interfaces to Cognitest**
+**Interfaces to CAM Fullstack Testing**
 ```
-in:   PRODUCT, COGNITEST_ENV, COGNITEST_SERVICES (path of services.json), COGNITEST_OUTPUT_DIR,
-      COGNITEST_API_URL + COGNITEST_RUN_KEY + COGNITEST_RUN_ID (tokens), the environment's variables
-out:  report.json, junit.xml, html/, attachments in COGNITEST_OUTPUT_DIR;
-      progress lines on stdout: ::cognitest::{"type":"test.end","title":...,"status":...}
+in:   PRODUCT, CFT_ENV, CFT_SERVICES (path of services.json), CFT_OUTPUT_DIR,
+      CFT_API_URL + CFT_RUN_KEY + CFT_RUN_ID (tokens), the environment's variables
+out:  report.json, junit.xml, html/, attachments in CFT_OUTPUT_DIR;
+      progress lines on stdout: ::cft::{"type":"test.end","title":...,"status":...}
 ```
 
 **Rules**
 - All common steps from §8, with JSON paths such as `items[0].sku`. Saved values are used as `{var}` in paths and bodies.
 - Failure messages show expected and actual values, and never the `Authorization` header.
-- Token fixture: Cognitest's endpoint if a run key is set, otherwise the variable `TOKEN_<SERVICE>` for local debugging. After a 401 it refreshes the token once and repeats the request once.
+- Token fixture: CAM Fullstack Testing's endpoint if a run key is set, otherwise the variable `TOKEN_<SERVICE>` for local debugging. After a 401 it refreshes the token once and repeats the request once.
 - UI login: a product may provide `products/<slug>/login.ts` exporting `login(page, {user, password})`. The fixture runs it once per worker and reuses the session.
 
 **Tests (`browser`):** the template runs against a small test server (`tests/fixtures/sut.py`): each common step passing **and** failing, token refresh, UI login, `bddgen` rejecting an undefined step.
@@ -268,7 +268,7 @@ out:  report.json, junit.xml, html/, attachments in COGNITEST_OUTPUT_DIR;
 
 ## Phase 7: Git and GitLab
 
-**Goal:** Cognitest can create the artifacts repo, check out any commit and handle MRs.
+**Goal:** CAM Fullstack Testing can create the artifacts repo, check out any commit and handle MRs.
 
 **Files:** `app/git_host/{base,fake,gitlab,repo}.py`, `app/scripts/bootstrap_artifacts_repo.py`, GitLab profile in compose
 
@@ -350,7 +350,7 @@ def parse_report(report: dict) -> list[TestResult]
 - Destructive suites are refused on production environments, both when the run is created and when it starts.
 - Artifacts: only files below the run's folder (no links out of it), `nosniff`, the HTML report sandboxed, everything else as a download.
 
-**Tests:** passed, failed, flaky, skipped · scenario outlines · `bddgen` error · no matching tests · cancel · timeout · **a test that reads `process.env` and `/proc` finds no Cognitest secret** (in the worker image) · redaction · path traversal · destructive on production.
+**Tests:** passed, failed, flaky, skipped · scenario outlines · `bddgen` error · no matching tests · cancel · timeout · **a test that reads `process.env` and `/proc` finds no CAM Fullstack Testing secret** (in the worker image) · redaction · path traversal · destructive on production.
 
 **Done when:** `POST /api/suites/{id}/runs` in compose runs the example product from local GitLab and stores its results.
 
@@ -369,7 +369,7 @@ def parse_report(report: dict) -> list[TestResult]
 
 **Tests:** Vitest for each page's states (empty, loading, error, data) · one end-to-end Playwright test in CI: create suite → run → see a failure and its screenshot, with a test-only login that exists only when `APP_ENV=test`.
 
-**Done when:** you write a feature in GitLab, merge it, and run it from Cognitest. **Milestone 2: tag `v0.1.0`.**
+**Done when:** you write a feature in GitLab, merge it, and run it from CAM Fullstack Testing. **Milestone 2: tag `v0.1.0`.**
 
 ---
 
@@ -453,7 +453,7 @@ async def start_generate(session, suite, environment, user, instructions) -> Run
 async def step_pushed(session, step_id, mr: MR, head_sha: str, results: list[cam.StepResult]) -> None
 async def step_failed(session, step_id, error: str) -> None
 async def rerun(session, step_id, user, *, feedback: str | None, fresh: bool = False) -> None
-async def on_mr_state(session, mr: MR, *, via: Literal["cognitest", "gitlab"], reviewer: str | None) -> bool
+async def on_mr_state(session, mr: MR, *, via: Literal["app", "gitlab"], reviewer: str | None) -> bool
 async def cancel(session, run_id, user) -> None
 # rules.py
 def check_changes(changed: Mapping[str, str], product: str, step_dir: str) -> list[str]
@@ -478,13 +478,13 @@ def find_secrets(diff: str, known: Iterable[str]) -> list[str]        # file and
 
 ## Phase 15: Review API, webhook and poller
 
-**Goal:** people decide, in Cognitest or in GitLab, with the same effect.
+**Goal:** people decide, in CAM Fullstack Testing or in GitLab, with the same effect.
 
 **Files:** `app/routers/{steps,webhooks}.py`, `app/poller.py`
 
 **Rules**
 - `POST /steps/{id}/merge {head_sha}` merges only that commit; if the branch moved, 409 "The merge request changed. Review it again."
-- Webhook, poller and Cognitest's own merge all call `on_mr_state`. The first one wins; later ones do nothing.
+- Webhook, poller and CAM Fullstack Testing's own merge all call `on_mr_state`. The first one wins; later ones do nothing.
 - The webhook only names the MR. Its state is always read from GitLab, so a forged or old message cannot approve anything.
 - The next step starts only when the merge commit is on the fetched `main`.
 - `request-changes` posts the feedback to the MR and can include the unresolved discussions.
@@ -512,7 +512,7 @@ def find_secrets(diff: str, known: Iterable[str]) -> list[str]        # file and
 
 **Tests:** Vitest for each step status and action · end-to-end with the fakes: generate → request changes → edit → merge → … → completed → run tests.
 
-**Done when:** a **live** run with Copilot and local GitLab writes a passing feature for the test server, reviewed partly in Cognitest and partly in GitLab. **Milestone 4: tag `v0.2.0`.**
+**Done when:** a **live** run with Copilot and local GitLab writes a passing feature for the test server, reviewed partly in CAM Fullstack Testing and partly in GitLab. **Milestone 4: tag `v0.2.0`.**
 
 ---
 
@@ -545,6 +545,6 @@ def find_secrets(diff: str, known: Iterable[str]) -> list[str]        # file and
 - [ ] The same suite runs against two environments with separate tokens
 - [ ] A generate run opens one MR per approved step and never continues without a merge
 - [ ] *Request changes* improves the existing work in the same MR
-- [ ] Merging in GitLab and in Cognitest have the same effect
+- [ ] Merging in GitLab and in CAM Fullstack Testing have the same effect
 - [ ] Every result can be traced to a commit, an environment and a person
 - [ ] No secret appears in Git, logs, events, reports or API responses
