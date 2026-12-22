@@ -145,6 +145,30 @@ class JobKind(StrEnum):
     execute = "execute"  # Playwright runs tests
 
 
+class SuiteKind(StrEnum):
+    api = "api"
+    ui = "ui"
+    mixed = "mixed"
+
+
+class TestSuite(IdMixin, TimestampMixin, Base):
+    """Which of a product's scenarios are run together."""
+
+    __test__ = False  # for pytest
+    __tablename__ = "test_suites"
+    __table_args__ = (UniqueConstraint("product_id", "name"),)
+
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id"))
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[SuiteKind] = mapped_column(text_enum(SuiteKind, "kind"))
+    tag_expression: Mapped[str] = mapped_column(Text, server_default="")
+    default_environment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("environments.id"), index=True
+    )
+    destructive: Mapped[bool] = mapped_column(server_default=text("false"))  # not in production
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+
+
 class RunStatus(StrEnum):
     queued = "queued"
     running = "running"
@@ -188,11 +212,44 @@ class Run(TimestampMixin, Base):
     status: Mapped[RunStatus] = mapped_column(
         text_enum(RunStatus, "status"), server_default=RunStatus.queued.value, index=True
     )
+    suite_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("test_suites.id"), index=True)
+    environment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("environments.id"), index=True)
+    ref: Mapped[str | None] = mapped_column(Text)  # what was asked for, such as a branch
+    commit_sha: Mapped[str | None] = mapped_column(String(40))  # what it was at that time
+    totals: Mapped[dict[str, int] | None] = mapped_column(JSONB)  # execute: ResultStatus -> number
     triggered_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     error: Mapped[str | None] = mapped_column(Text)
     cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ResultStatus(StrEnum):
+    passed = "passed"
+    failed = "failed"
+    flaky = "flaky"  # passed when it was repeated
+    skipped = "skipped"
+    not_run = "not_run"  # the run was stopped before
+
+
+class TestResult(IdMixin, Base):
+    """One scenario of an execute run."""
+
+    __test__ = False  # for pytest
+    __tablename__ = "test_results"
+
+    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    project: Mapped[str] = mapped_column(Text)
+    feature_path: Mapped[str] = mapped_column(Text)
+    feature_name: Mapped[str] = mapped_column(Text)
+    scenario_name: Mapped[str] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(JSONB)
+    status: Mapped[ResultStatus] = mapped_column(text_enum(ResultStatus, "status"))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    retries: Mapped[int] = mapped_column(Integer)
+    failed_step: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    attachments: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
 
 
 class RunStep(IdMixin, TimestampMixin, Base):

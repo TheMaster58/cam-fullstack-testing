@@ -7,17 +7,17 @@ from typing import Any
 
 import httpx
 import pytest
-import uvicorn
 
 from app.models import AuthType, Environment, Product, Service, ServiceEnvironment, ServiceKind
 from app.tokens import Tokens
+from tests.conftest import Serve
 from tests.fixtures.sut import Sut
 from tests.template.conftest import Project
 
 pytestmark = pytest.mark.browser
 
 
-async def test_two_runs_share_one_token(app: Any, project: Project, sut: Sut) -> None:
+async def test_two_runs_share_one_token(app: Any, project: Project, sut: Sut, serve: Serve) -> None:
     state = app.state
     async with state.db.begin() as session:
         await state.secrets.set(session, "ORDERS", "sut-secret")
@@ -52,24 +52,11 @@ async def test_two_runs_share_one_token(app: Any, project: Project, sut: Sut) ->
             | 3 |
             | 4 |
     """)
-    server = uvicorn.Server(uvicorn.Config(app, port=0, lifespan="off", log_level="warning"))
-    serving = asyncio.create_task(server.serve())
-    while not server.started:  # noqa: ASYNC110
-        await asyncio.sleep(0.05)
-    port = server.servers[0].sockets[0].getsockname()[1]
-    async with httpx.AsyncClient() as http:
+    async with httpx.AsyncClient() as http, serve() as url:
         state.tokens = Tokens(state.db, state.redis, state.secrets, state.cipher, http)
-        try:
-            for run_id in (1, 2):
-                key = await state.run_keys.create(run_id, product.id, qa.id, ttl_s=60)
-                project.env |= {
-                    "CFT_API_URL": f"http://127.0.0.1:{port}",
-                    "CFT_RUN_ID": str(run_id),
-                    "CFT_RUN_KEY": key,
-                }
-                result = await asyncio.to_thread(project.run, "--workers=4")
-                assert result.code == 0, result.log
-        finally:
-            server.should_exit = True
-            await serving
+        for run_id in (1, 2):
+            key = await state.run_keys.create(run_id, product.id, qa.id, ttl_s=60)
+            project.env |= {"CFT_API_URL": url, "CFT_RUN_ID": str(run_id), "CFT_RUN_KEY": key}
+            result = await asyncio.to_thread(project.run, "--workers=4")
+            assert result.code == 0, result.log
     assert sut.idp_requests == 1

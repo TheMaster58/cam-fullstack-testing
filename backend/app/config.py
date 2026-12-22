@@ -16,6 +16,7 @@ from pydantic import Field, SecretStr, ValidationError, field_validator, model_v
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.git_host.gitlab import GitLabHost
+from app.git_host.repo import Identity
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
 
@@ -51,6 +52,12 @@ class Settings(BaseSettings):
 
     execute_concurrency: int = Field(2, ge=1)  # jobs at the same time, per worker
     generate_concurrency: int = Field(2, ge=1)
+    execute_timeout_s: int = Field(1800, ge=1)
+    internal_api_url: str = "http://localhost:8000"  # how tests reach us to get tokens
+
+    data_dir: Path = ENV_FILE.parents[1] / "data"  # local copies; every process has its own part
+    artifacts_dir: Path = ENV_FILE.parents[1] / "data/artifacts"  # reports; shared by API and workers
+    node_modules_dir: Path = ENV_FILE.parents[1] / "data/node_modules"
 
     @field_validator("database_url")
     @classmethod
@@ -111,6 +118,10 @@ class Settings(BaseSettings):
         if self.gitlab_url:
             self.gitlab_url = self.gitlab_url.rstrip("/")
         return self
+
+    @property
+    def git_identity(self) -> Identity:
+        return Identity(self.git_bot_name, self.git_bot_email)
 
     def gitlab_verify(self) -> ssl.SSLContext | bool:
         """For the HTTP client that is passed to `gitlab`."""

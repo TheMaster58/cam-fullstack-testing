@@ -19,7 +19,7 @@
 | 6 ✅ | Playwright-BDD template with the common API steps | 2 |
 | 7 ✅ | Git: local worktrees, GitLab, bootstrap script | 2 |
 | 8 ✅ | Token cache for the APIs under test | 2 |
-| 9 | Execute runs | 2 |
+| 9 ✅ | Execute runs | 2 |
 | 10 | Suites and run pages: **hand-written tests run from the UI** | 2 |
 | 11 | Agent configuration API | 3 Configuration |
 | 12 | Agent configuration pages | 3 |
@@ -331,17 +331,22 @@ class RunKeys: async def create(run_id, product_id, environment_id, *, ttl_s) ->
 
 **Goal:** run a commit's tests in an environment and store the results (§9).
 
-**Files:** `app/{execute,playwright_runner,report,proc}.py`, `app/routers/{suites,runs}.py`, migration for `test_suites` (and `runs.suite_id`, which Phase 4 leaves out) and `test_results`
+**Files:** `app/{execute,playwright_runner,node_modules,report,redact,proc,tags}.py`, `app/routers/{suites,runs}.py`, migration for `test_suites` (and `runs.suite_id`, which Phase 4 leaves out) and `test_results`
 
 **Interfaces**
 ```python
 # proc.py
-async def run_process(cmd, *, cwd, env, timeout_s, cancel, on_line, unprivileged: bool) -> ProcResult
+async def run_process(cmd, *, cwd, env, timeout_s, cancel, on_line, user=None, stop_grace_s=10) -> ProcResult
 # playwright_runner.py: also used by the agents' run_playwright tool
-async def run_playwright(workdir, output_dir, *, product, services, env, projects, grep, timeout_s,
-                         cancel, on_progress) -> PlaywrightResult      # status, totals, results, log tail
+async def run_playwright(workdir, folder, node_modules, *, product, environment, services, env, projects,
+                         tags, timeout_s, cancel, on_line) -> PlaywrightResult      # status, problem, results
+# node_modules.py
+async def install(project, cache, cancel, *, user=None) -> Path
 # report.py
-def parse_report(report: dict) -> list[TestResult]
+def parse_report(report, output) -> list[ScenarioResult]
+def collect(source, target, redact) -> None      # copies the files of a run, without links
+# git_host/source.py: the repository of this process, prepared when it is needed first
+class RepoSource:  async def newest() -> ArtifactsRepo
 ```
 
 **Rules**
@@ -352,9 +357,12 @@ def parse_report(report: dict) -> list[TestResult]
 - Status: `passed`; `failed` if a test failed; `error` if the tests could not run, for example when `bddgen` fails, with the end of the log. A tag expression that matches no tests is an `error`, not a pass.
 - Secret values are replaced by `***` in logs, error messages and stored results.
 - Destructive suites are refused on production environments, both when the run is created and when it starts.
-- Artifacts: only files below the run's folder (no links out of it), `nosniff`, the HTML report sandboxed with an in-memory `localStorage` added (trial notes, 4), everything else as a download.
+- Artifacts: only files below the run's folder (no links out of it), `nosniff`, everything as a download. The HTML report opens in a sandbox with an in-memory `localStorage` (trial notes, 4). Browsers send no cookies from there, so `GET /runs/{id}/report` leads to an address with a key that works for an hour.
+- Tags are chosen with `bddgen --tags`, which understands whole tag expressions; `--grep` would not.
+- A stopped Playwright gets 10 s to write its report. Without one (always on Windows), the results come from the progress lines.
+- Runs at the same time share the user `pwuser`, so their tests are protected from our secrets, but not from each other.
 
-**Tests:** passed, failed, flaky, skipped · scenario outlines · `bddgen` error · no matching tests · cancel · timeout · **a test that reads `process.env` and `/proc` finds no CAM Fullstack Testing secret** (in the worker image) · redaction · path traversal · destructive on production.
+**Tests:** passed, failed, flaky, skipped · scenario outlines · `bddgen` error · no matching tests · cancel · timeout · **a test that reads `process.env` and `/proc` finds no CAM Fullstack Testing secret** (in the worker image: `pytest -m image`) · redaction · path traversal · destructive on production.
 
 **Done when:** `POST /api/suites/{id}/runs` in compose runs the example product from local GitLab and stores its results.
 

@@ -17,20 +17,19 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import cam
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 
-from app import execute
 from app.config import forget_secrets, get_settings
 from app.db import Database
 from app.errors import AppError
+from app.execute import Executor
 from app.jobs import JobCancelled, JobContext, Work, claim
 from app.models import Job, JobKind, JobStatus, Run
 from app.runs import lock_run
 
 logger = logging.getLogger(__name__)
-
-WORK: Mapping[JobKind, Work] = {JobKind.execute: Work(execute.handle)}  # generate: Phase 14
 
 
 @dataclass(frozen=True)
@@ -222,8 +221,15 @@ async def main(kind: JobKind) -> None:
     redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
     alive_file = Path(tempfile.gettempdir()) / "worker-alive"  # Docker's health check looks at its age
     try:
-        work = {k: w for k, w in WORK.items() if k == kind}
-        await run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
+        async with (
+            httpx.AsyncClient(timeout=10) as http,
+            httpx.AsyncClient(verify=settings.gitlab_verify(), timeout=30) as gitlab_http,
+        ):
+            work: dict[JobKind, Work] = {}  # generate: Phase 14
+            if kind == JobKind.execute:
+                executor = Executor(settings, db, redis, settings.gitlab(gitlab_http), http)
+                work[kind] = Work(executor.handle)
+            await run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
     finally:
         await redis.aclose()
         await db.dispose()

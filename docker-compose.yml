@@ -9,6 +9,8 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8088}
     TEST_DATABASE_URL: ""
+    INTERNAL_API_URL: http://api:8000 # where tests get their tokens
+  volumes: ["artifacts:/artifacts"]
   init: true
   restart: unless-stopped
 
@@ -101,6 +103,7 @@ services:
 
 volumes:
   postgres:
+  artifacts:
   gitlab_config:
   gitlab_logs:
   gitlab_data:

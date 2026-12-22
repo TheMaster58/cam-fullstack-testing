@@ -146,6 +146,11 @@ class Tokens:
             raise AppError(502, "no_token", str(reason))
         return None
 
+    async def known(self, service_env_id: UUID) -> str | None:
+        """The shared token, if there is one now. Never asks the login server."""
+        source = await self._source(service_env_id)
+        return await self._cached(source, None) if isinstance(source, _Source) else None
+
     async def _source(self, service_env_id: UUID) -> _Source | str | None:
         async with self._db.session() as session:
             row = await session.get(ServiceEnvironment, service_env_id)

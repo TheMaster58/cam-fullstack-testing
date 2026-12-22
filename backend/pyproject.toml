@@ -40,9 +40,10 @@ testpaths = ["tests"]
 markers = [
     "browser: runs real Playwright tests",
     "gitlab: needs the local GitLab (opt-in: -m gitlab)",
+    "image: needs the worker's Docker image (opt-in: -m image)",
     "live: makes real Copilot calls (opt-in: -m live)",
 ]
-addopts = "-m 'not live and not gitlab'"
+addopts = "-m 'not live and not gitlab and not image'"
 
 [tool.ruff]
 line-length = 110
@@ -52,6 +53,7 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "migrations/versions/*" = ["E501", "W291"]  # generated
+"tests/execute/in_worker_image.py" = ["E501"]  # contains TypeScript
 "tests/*" = ["ASYNC212", "ASYNC221", "ASYNC240"]  # short, and nothing else is waiting
 
 [tool.mypy]

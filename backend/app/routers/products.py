@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.auth.deps import Admin, CurrentUser, Db
-from app.models import Product, Service
+from app.models import Product, Service, TestSuite
 from app.routers.common import In, Name, Out, Slug, add_unique, find, in_use
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -57,10 +57,13 @@ async def update_product(product_id: UUID, body: ProductUpdate, admin: Admin, db
 @router.delete("/{product_id}", status_code=204)
 async def delete_product(product_id: UUID, admin: Admin, db: Db) -> None:
     row = await find(db, Product, product_id, "Product")
-    names = await db.scalars(
+    services = await db.scalars(
         select(Service.name).where(Service.product_id == product_id).order_by(Service.name)
     )
-    if services := list(names):
-        raise in_use(f"Product '{row.slug}'", services)
+    suites = await db.scalars(
+        select(TestSuite.name).where(TestSuite.product_id == product_id).order_by(TestSuite.name)
+    )
+    if names := [*services, *(f"the suite {name}" for name in suites)]:
+        raise in_use(f"Product '{row.slug}'", names)
     await db.delete(row)
     await db.commit()

@@ -16,7 +16,7 @@ With Docker (needs [`backend/.env`](backend/.env.example)):
 docker compose up --build        # http://localhost:8088
 ```
 
-After a login GitHub sends the browser to port 8000, so stop a backend that you started by hand on that port. To check that the workers take jobs: `docker compose exec api python -m app.scripts.try_worker`
+After a login GitHub sends the browser to port 8000, so stop a backend that you started by hand on that port.
 
 For development, start [backend](backend/README.md) and [frontend](frontend/README.md) by hand; both reload when a file changes.
 

@@ -37,7 +37,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -m "not browser and not gitlab and not live"
+      - run: uv run pytest -m "not browser and not gitlab and not image and not live"
 
   browser: # tests that run Playwright
     runs-on: ubuntu-latest

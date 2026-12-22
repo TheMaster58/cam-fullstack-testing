@@ -20,4 +20,8 @@ Before a commit:
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
+Some tests need more and only run when asked for:
+- `uv run pytest -m gitlab`: the local GitLab ([setup](../docs/GITLAB_SETUP.md))
+- `uv run pytest -m image`: `docker compose build worker-tests` before it; checks that test code cannot reach our secrets
+
 After changing `app/models.py`: `uv run python -m app.scripts.new_migration "what changed"`, then review the file it writes.

@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
-from app.models import Environment, Product, Service, ServiceEnvironment
+from app.models import Environment, Product, Run, Service, ServiceEnvironment, TestSuite
 from app.routers.common import In, Name, Out, Slug, add_unique, find, in_use
 
 router = APIRouter(prefix="/environments", tags=["environments"])
@@ -83,6 +83,13 @@ async def delete_environment(environment_id: UUID, admin: Admin, db: Db) -> None
         .order_by(Product.slug, Service.name)
     )
     if names := [f"{product}/{service}" for product, service in users]:
+        raise in_use(f"Environment '{row.slug}'", names)
+    if runs := await db.scalar(select(func.count()).where(Run.environment_id == environment_id)):
+        raise in_use(f"Environment '{row.slug}'", [f"{runs} runs"])
+    suites = await db.scalars(
+        select(TestSuite.name).where(TestSuite.default_environment_id == environment_id)
+    )
+    if names := [f"the suite {name}" for name in suites]:
         raise in_use(f"Environment '{row.slug}'", names)
     await db.delete(row)
     await db.commit()

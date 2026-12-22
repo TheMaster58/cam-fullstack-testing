@@ -9,11 +9,11 @@ RUN uv sync --frozen --no-dev --no-cache
 
 FROM python:3.12-slim-bookworm AS api
 RUN apt-get update -qq && apt-get install -qqy --no-install-recommends git && rm -rf /var/lib/apt/lists/*
-RUN useradd --uid 10001 app
+RUN useradd --uid 10001 app && install -d -o app -g app /data && install -d -g app -m 2750 /artifacts
 COPY --from=api-deps /opt/venv /opt/venv
 WORKDIR /app
 COPY . .
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1
+ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 DATA_DIR=/data ARTIFACTS_DIR=/artifacts
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
@@ -29,8 +29,16 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache --python 3.12
 # 250 MB, which would otherwise be downloaded by the first agent
 RUN /opt/venv/bin/python -m copilot download-runtime
+# The npm packages of the test template. Other versions are installed when a run needs them (app/node_modules.py).
+COPY artifacts_template/package.json artifacts_template/package-lock.json /tmp/packages/
+RUN cd /tmp/packages && folder=/opt/node_modules/$(tr -d '\r' < package-lock.json | sha256sum | cut -c1-16) \
+    && mkdir -p $folder && mv package.json package-lock.json $folder && cd $folder \
+    && npm ci --no-audit --no-fund --loglevel=error && npm cache clean --force && touch done
+# The API reads the reports as user 10001. Tests, which run as pwuser, must not see those of other runs.
+RUN install -d -m 711 /data && install -d -g 10001 -m 2750 /artifacts
 COPY . .
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1
+ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 \
+    DATA_DIR=/data ARTIFACTS_DIR=/artifacts NODE_MODULES_DIR=/opt/node_modules
 # Runs as root, because it starts tests and MCP servers as the less privileged user `pwuser`.
 ENTRYPOINT ["python", "-m", "app.worker"]
 CMD ["execute"]

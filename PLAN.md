@@ -317,7 +317,7 @@ Feature: Orders API
    - `PRODUCT`, `CFT_ENV`
    - `CFT_API_URL`, `CFT_RUN_KEY`
    - the environment's `env` values (secrets resolved and redacted in logs)
-3. It runs `npx bddgen && npx playwright test --project <api|ui> --grep "<suite tags>"` with a timeout, in its own process group so it can be cancelled. Progress lines become run events for the live view.
+3. It runs `bddgen --tags "<suite tags>"` and `playwright test --project <api|ui>` with a timeout, in its own process group so it can be cancelled. Progress lines become run events for the live view.
 4. It parses `report.json` into `test_results` and sets the status and totals. Reports, traces, screenshots and videos go to `ARTIFACTS_DIR/{run_id}/` and are served at `/api/runs/{id}/artifacts/...`. A cron job removes them after `ARTIFACT_RETENTION_DAYS`, while result rows are kept for trends.
 5. Suites marked `destructive` cannot run on an environment with `is_production = true`.
 
@@ -405,7 +405,7 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 | Products & services | CRUD `/products`, `/products/{id}/services`, `PUT /services/{id}/environments/{env_id}`, `POST /services/{id}/environments/{env_id}/test`, `DELETE …/token-cache` |
 | Test code (read-only, via GitLab) | `GET /products/{id}/tree?ref=`, `GET /products/{id}/file?path=&ref=` |
 | Suites | CRUD `/suites`, `POST /suites/{id}/generate {environment_id, instructions}`, `POST /suites/{id}/runs {environment_id, ref?}` |
-| Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/artifacts/{path}` |
+| Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/artifacts/{path}`, `GET /runs/{id}/report` |
 | Review | `GET /steps/{id}` (output, diff, discussions), `POST /steps/{id}/comment`, `POST /steps/{id}/merge`, `POST /steps/{id}/request-changes {feedback, include_mr_comments}`, `POST /steps/{id}/edit {path, content}`, `POST /steps/{id}/reject`, `POST /steps/{id}/rerun`, `POST /steps/{id}/rebase` |
 | Webhooks | `POST /webhooks/gitlab` (verified with the webhook secret, no session) |
 | Internal | `GET /internal/runs/{run_id}/services/{name}/token` (run key) |
@@ -426,7 +426,7 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 ## 15. Configuration (env)
 `DATABASE_URL`, `REDIS_URL`, `CAM_SECRET_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`, `ALLOWED_GITHUB_ORG`, `ADMIN_GITHUB_LOGINS`,
 `GITLAB_URL`, `GITLAB_PROJECT` (path or id), `GITLAB_TOKEN`, `GITLAB_WEBHOOK_SECRET`, `GITLAB_DEFAULT_BRANCH=main`, `GITLAB_CA_BUNDLE` (optional), `GITLAB_WEBHOOK_URL` (empty: only polling), `GITLAB_POLL_INTERVAL_S=60`, `GIT_BOT_NAME`, `GIT_BOT_EMAIL`,
-`GENERATE_CONCURRENCY`, `EXECUTE_CONCURRENCY`, `EXECUTE_TIMEOUT_S`, `RUNS_DIR`, `REPO_CACHE_DIR`, `ARTIFACTS_DIR`, `ARTIFACT_RETENTION_DAYS`, `INTERNAL_API_URL`, `FRONTEND_ORIGIN`.
+`GENERATE_CONCURRENCY`, `EXECUTE_CONCURRENCY`, `EXECUTE_TIMEOUT_S`, `DATA_DIR` (local copies, each process has its own), `ARTIFACTS_DIR` (reports, shared by API and workers), `NODE_MODULES_DIR`, `ARTIFACT_RETENTION_DAYS`, `INTERNAL_API_URL`, `FRONTEND_ORIGIN`.
 
 ---
 

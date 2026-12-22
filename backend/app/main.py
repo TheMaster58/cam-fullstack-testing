@@ -17,7 +17,9 @@ from app.auth.sessions import SessionStore
 from app.config import Settings, get_settings
 from app.db import Database, migrate
 from app.errors import install_error_handlers
-from app.routers import auth, environments, health, internal, products, runs, secrets, services, users
+from app.git_host.base import GitHost
+from app.git_host.source import RepoSource
+from app.routers import auth, environments, health, internal, products, runs, secrets, services, suites, users
 from app.tokens import RunKeys, Tokens
 
 
@@ -26,8 +28,9 @@ def create_app(
     *,
     github_transport: httpx.AsyncBaseTransport | None = None,
     service_transport: httpx.AsyncBaseTransport | None = None,
+    git_host: GitHost | None = None,
 ) -> FastAPI:
-    """The transports replace the network in tests."""
+    """The transports and `git_host` replace the network in tests."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -43,7 +46,12 @@ def create_app(
             async with (
                 httpx.AsyncClient(transport=github_transport, timeout=10) as http,
                 httpx.AsyncClient(transport=service_transport, timeout=10) as services_http,
+                httpx.AsyncClient(verify=settings.gitlab_verify(), timeout=30) as gitlab_http,
             ):
+                app.state.git_host = git_host or settings.gitlab(gitlab_http)
+                app.state.repo = RepoSource(
+                    settings.data_dir / "api/repo", app.state.git_host, settings.git_identity
+                )
                 app.state.services_http = services_http
                 app.state.run_keys = RunKeys(app.state.redis)
                 app.state.tokens = Tokens(
@@ -70,7 +78,7 @@ def create_app(
     app.state.settings = settings
     install_error_handlers(app)
     api = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])
-    for module in (health, auth, users, environments, products, services, secrets, runs):
+    for module in (health, auth, users, environments, products, services, secrets, suites, runs):
         api.include_router(module.router)
     app.include_router(api)
     app.include_router(internal.router)

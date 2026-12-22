@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
 import subprocess
-import sys
-import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from app.node_modules import link, unlink
 from tests.fixtures.sut import RUN_KEY, Sut, run_sut
 
 TEMPLATE = Path(__file__).parents[2] / "artifacts_template"
@@ -108,36 +106,11 @@ def npm(command: str) -> str:
     return found
 
 
-def link(source: Path, target: Path) -> None:
-    if sys.platform == "win32":
-        import _winapi  # symbolic links need extra rights on Windows
-
-        _winapi.CreateJunction(str(source), str(target))
-    else:
-        target.symlink_to(source)
-
-
-@pytest.fixture(scope="session")
-def node_modules() -> Path:
-    """Installed once per lockfile, and kept for the next test run."""
-    lock = (TEMPLATE / "package-lock.json").read_bytes()
-    folder = Path(tempfile.gettempdir()) / f"cft-template-{hashlib.sha256(lock).hexdigest()[:12]}"
-    if not (folder / "done").exists():
-        folder.mkdir(exist_ok=True)
-        for name in ("package.json", "package-lock.json"):
-            shutil.copy(TEMPLATE / name, folder)
-        subprocess.run([npm("npm"), "ci", "--no-audit", "--no-fund"], cwd=folder, check=True, timeout=300)
-        (folder / "done").touch()
-    return folder / "node_modules"
-
-
 @pytest.fixture
 def project(tmp_path: Path, node_modules: Path) -> Iterator[Project]:
     project = Project(tmp_path / "project", node_modules)
     yield project
-    # Remove the link itself, so that nobody deletes the shared folder through it.
-    linked = project.path / "node_modules"
-    linked.rmdir() if sys.platform == "win32" else linked.unlink()
+    unlink(project.path / "node_modules")
 
 
 @pytest.fixture
