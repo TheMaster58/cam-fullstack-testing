@@ -237,6 +237,7 @@ class TestResult(IdMixin, Base):
 
     __test__ = False  # for pytest
     __tablename__ = "test_results"
+    __table_args__ = (Index(None, "feature_path", "scenario_name"),)
 
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
     project: Mapped[str] = mapped_column(Text)

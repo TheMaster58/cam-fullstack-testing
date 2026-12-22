@@ -658,6 +658,138 @@
         }
       }
     },
+    "/api/products/{product_id}/tree": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Get Tree",
+        "description": "`ref` is a branch or commit; without it, the main branch.",
+        "operationId": "get_tree_api_products__product_id__tree_get",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{product_id}/file": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Get File",
+        "operationId": "get_file_api_products__product_id__file_get",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/products/{product_id}/services": {
       "get": {
         "tags": [
@@ -1392,6 +1524,25 @@
             }
           },
           {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunStatus"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
@@ -1519,6 +1670,63 @@
                     "$ref": "#/components/schemas/ResultOut"
                   },
                   "title": "Response Get Results Api Runs  Run Id  Results Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run_id}/results/{result_id}/history": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get History",
+        "description": "The same scenario in the last 20 runs in the same environment, the newest first.",
+        "operationId": "get_history_api_runs__run_id__results__result_id__history_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "result_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Result Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryOut"
+                  },
+                  "title": "Response Get History Api Runs  Run Id  Results  Result Id  History Get"
                 }
               }
             }
@@ -1704,6 +1912,31 @@
           }
         }
       }
+    },
+    "/api/dashboard": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Get Dashboard",
+        "operationId": "get_dashboard_api_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CellOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Dashboard Api Dashboard Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1757,6 +1990,53 @@
           "cancel_requested"
         ],
         "title": "CancelOut"
+      },
+      "CellOut": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Product Id"
+          },
+          "environment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Environment Id"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "last_run_id": {
+            "type": "integer",
+            "title": "Last Run Id"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "environment_id",
+          "passed",
+          "failed",
+          "errors",
+          "last_run_id",
+          "finished_at"
+        ],
+        "title": "CellOut",
+        "description": "How a product is doing in an environment, according to the newest run of each of its suites."
       },
       "EnvironmentIn": {
         "properties": {
@@ -1880,6 +2160,36 @@
         ],
         "title": "EnvironmentUpdate"
       },
+      "FileOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "text",
+          "size"
+        ],
+        "title": "FileOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1937,6 +2247,28 @@
           "migrations"
         ],
         "title": "Health"
+      },
+      "HistoryOut": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "duration_ms"
+        ],
+        "title": "HistoryOut"
       },
       "JobKind": {
         "type": "string",
@@ -2886,6 +3218,32 @@
           "message"
         ],
         "title": "TestResult"
+      },
+      "TreeOut": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "commit_sha": {
+            "type": "string",
+            "title": "Commit Sha"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "commit_sha",
+          "files"
+        ],
+        "title": "TreeOut"
       },
       "UserOut": {
         "properties": {

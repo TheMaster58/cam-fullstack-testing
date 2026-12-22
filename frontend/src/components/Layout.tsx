@@ -13,7 +13,15 @@ import {
   Title,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconHome, IconKey, IconLogout, IconPackage, IconServer, IconUsers } from "@tabler/icons-react";
+import {
+  IconHome,
+  IconKey,
+  IconLogout,
+  IconPackage,
+  IconPlayerPlay,
+  IconServer,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { api, type Role, type User } from "../api/client";
@@ -23,6 +31,7 @@ import { ErrorMessage } from "./ErrorMessage";
 const PAGES: { path: string; label: string; icon: typeof IconHome; role: Role }[] = [
   { path: "/", label: "Home", icon: IconHome, role: "viewer" },
   { path: "/products", label: "Products", icon: IconPackage, role: "viewer" },
+  { path: "/runs", label: "Runs", icon: IconPlayerPlay, role: "viewer" },
   { path: "/environments", label: "Environments", icon: IconServer, role: "viewer" },
   { path: "/secrets", label: "Secrets", icon: IconKey, role: "admin" },
   { path: "/users", label: "Users", icon: IconUsers, role: "admin" },

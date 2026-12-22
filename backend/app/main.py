@@ -19,7 +19,20 @@ from app.db import Database, migrate
 from app.errors import install_error_handlers
 from app.git_host.base import GitHost
 from app.git_host.source import RepoSource
-from app.routers import auth, environments, health, internal, products, runs, secrets, services, suites, users
+from app.routers import (
+    auth,
+    dashboard,
+    environments,
+    files,
+    health,
+    internal,
+    products,
+    runs,
+    secrets,
+    services,
+    suites,
+    users,
+)
 from app.tokens import RunKeys, Tokens
 
 
@@ -78,7 +91,19 @@ def create_app(
     app.state.settings = settings
     install_error_handlers(app)
     api = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])
-    for module in (health, auth, users, environments, products, services, secrets, suites, runs):
+    for module in (
+        health,
+        auth,
+        users,
+        environments,
+        products,
+        files,
+        services,
+        secrets,
+        suites,
+        runs,
+        dashboard,
+    ):
         api.include_router(module.router)
     app.include_router(api)
     app.include_router(internal.router)

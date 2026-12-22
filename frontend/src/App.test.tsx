@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { ada, bob, error, renderApp, signedOut } from "./test/app";
 
+/** What the start page asks for */
+const home = Object.fromEntries(
+  ["dashboard", "products", "environments"].map((name) => [`GET /api/${name}`, { body: [] }]),
+);
+
 test("signed out: shows the login page and remembers where you were", async () => {
   const { location } = renderApp("/users?sort=role", { "GET /api/me": signedOut });
   const link = await screen.findByRole("link", { name: "Sign in with GitHub" });
@@ -32,13 +37,13 @@ test("the login page sends signed-in users on", async () => {
 });
 
 test("the login page never sends users to another site", async () => {
-  const { location } = renderApp("/login?next=%2F%2Fevil.example", { "GET /api/me": { body: ada } });
+  const { location } = renderApp("/login?next=%2F%2Fevil.example", { ...home, "GET /api/me": { body: ada } });
   await screen.findByRole("navigation");
   expect(location()).toBe("/");
 });
 
 test("admins see their name and all entries", async () => {
-  renderApp("/", { "GET /api/me": { body: ada } });
+  renderApp("/", { ...home, "GET /api/me": { body: ada } });
   const nav = await screen.findByRole("navigation");
   expect(within(nav).getByRole("link", { name: "Home" })).toBeVisible();
   expect(within(nav).getByRole("link", { name: "Users" })).toBeVisible();
@@ -62,6 +67,7 @@ test("unknown page", async () => {
 test("sign out", async () => {
   let signedIn = true;
   const { calls, location } = renderApp("/", {
+    ...home,
     "GET /api/me": () => (signedIn ? { body: ada } : signedOut),
     "POST /api/auth/logout": () => {
       signedIn = false;
@@ -84,6 +90,7 @@ test("a session that ends while the app is open leads to the login page", async 
 test("when the server is down the app says so and can try again", async () => {
   let up = false;
   renderApp("/", {
+    ...home,
     "GET /api/me": () => (up ? { body: ada } : { status: 502, body: "Bad gateway" }),
   });
   expect(await screen.findByRole("alert")).toHaveTextContent("The server did not answer as expected (502)");

@@ -405,7 +405,8 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 | Products & services | CRUD `/products`, `/products/{id}/services`, `PUT /services/{id}/environments/{env_id}`, `POST /services/{id}/environments/{env_id}/test`, `DELETE …/token-cache` |
 | Test code (read-only, via GitLab) | `GET /products/{id}/tree?ref=`, `GET /products/{id}/file?path=&ref=` |
 | Suites | CRUD `/suites`, `POST /suites/{id}/generate {environment_id, instructions}`, `POST /suites/{id}/runs {environment_id, ref?}` |
-| Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/artifacts/{path}`, `GET /runs/{id}/report` |
+| Dashboard | `GET /dashboard` |
+| Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/results/{result_id}/history`, `GET /runs/{id}/artifacts/{path}`, `GET /runs/{id}/report` |
 | Review | `GET /steps/{id}` (output, diff, discussions), `POST /steps/{id}/comment`, `POST /steps/{id}/merge`, `POST /steps/{id}/request-changes {feedback, include_mr_comments}`, `POST /steps/{id}/edit {path, content}`, `POST /steps/{id}/reject`, `POST /steps/{id}/rerun`, `POST /steps/{id}/rebase` |
 | Webhooks | `POST /webhooks/gitlab` (verified with the webhook secret, no session) |
 | Internal | `GET /internal/runs/{run_id}/services/{name}/token` (run key) |

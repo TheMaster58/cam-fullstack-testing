@@ -67,10 +67,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: backend/artifacts_template/package-lock.json
+          cache-dependency-path: |
+            backend/artifacts_template/package-lock.json
+            frontend/package-lock.json
       - run: uv sync --frozen
       - run: npm ci && npm run check && npx playwright install --with-deps --only-shell chromium
         working-directory: backend/artifacts_template
+      - run: npm ci
+        working-directory: frontend
       - run: uv run pytest -m browser
 
   frontend:

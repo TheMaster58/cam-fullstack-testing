@@ -132,6 +132,7 @@ async def list_runs(
     product_id: UUID | None = None,
     suite_id: UUID | None = None,
     environment_id: UUID | None = None,
+    status: Annotated[list[RunStatus] | None, Query()] = None,
     before: int | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[RunOut]:
@@ -142,6 +143,7 @@ async def list_runs(
             (product_id, TestSuite.product_id == product_id),
             (suite_id, Run.suite_id == suite_id),
             (environment_id, Run.environment_id == environment_id),
+            (status, Run.status.in_(status or [])),
             (before, Run.id < (before or 0)),
         )
         if value is not None
@@ -165,6 +167,34 @@ async def get_results(run_id: int, user: CurrentUser, db: Db) -> list[ResultOut]
         .order_by(TestResult.feature_name, TestResult.scenario_name, TestResult.project)
     )
     return [ResultOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+class HistoryOut(Out):
+    run_id: int
+    status: ResultStatus
+    duration_ms: int
+
+
+@router.get("/{run_id}/results/{result_id}/history")
+async def get_history(run_id: int, result_id: UUID, user: CurrentUser, db: Db) -> list[HistoryOut]:
+    """The same scenario in the last 20 runs in the same environment, the newest first."""
+    result = await db.get(TestResult, result_id)
+    if result is None or result.run_id != run_id:
+        raise AppError(404, "not_found", "Result not found")
+    run = await db.get_one(Run, run_id)
+    rows = await db.scalars(
+        select(TestResult)
+        .join(Run, Run.id == TestResult.run_id)
+        .where(
+            Run.environment_id == run.environment_id,
+            TestResult.feature_path == result.feature_path,
+            TestResult.scenario_name == result.scenario_name,
+            TestResult.project == result.project,
+        )
+        .order_by(Run.id.desc())
+        .limit(20)
+    )
+    return [HistoryOut.model_validate(row) for row in rows]
 
 
 @router.get("/{run_id}/artifacts/{path:path}", response_class=FileResponse)

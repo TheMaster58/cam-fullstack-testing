@@ -20,7 +20,7 @@
 | 7 ✅ | Git: local worktrees, GitLab, bootstrap script | 2 |
 | 8 ✅ | Token cache for the APIs under test | 2 |
 | 9 ✅ | Execute runs | 2 |
-| 10 | Suites and run pages: **hand-written tests run from the UI** | 2 |
+| 10 ✅ | Suites and run pages: **hand-written tests run from the UI** | 2 |
 | 11 | Agent configuration API | 3 Configuration |
 | 12 | Agent configuration pages | 3 |
 | 13 | Agent tools and the seed pipeline | 4 Generate |
@@ -378,8 +378,9 @@ class RepoSource:  async def newest() -> ArtifactsRepo
 - The run page reads the event stream and continues after a lost connection. When the run ends it loads the final state from the API.
 - Results are grouped by feature, failures first, with failed step, message and screenshot. Traces are downloads with a hint how to open them.
 - Scenario history: the last 20 results of the same scenario in the same environment.
+- The dashboard counts the scenarios of the newest finished run of each suite. Stopped runs do not count.
 
-**Tests:** Vitest for each page's states (empty, loading, error, data) · one end-to-end Playwright test in CI: create suite → run → see a failure and its screenshot, with a test-only login that exists only when `APP_ENV=test`.
+**Tests:** Vitest for each page's states (empty, loading, error, data) · one end-to-end Playwright test in CI: create suite → run → see a failure and its screenshot, in `backend/tests/e2e`. The test prepares the session itself, so the app needs no test-only login.
 
 **Done when:** you write a feature in GitLab, merge it, and run it from CAM Fullstack Testing. **Milestone 2: tag `v0.1.0`.**
 

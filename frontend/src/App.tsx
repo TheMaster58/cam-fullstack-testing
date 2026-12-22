@@ -12,6 +12,8 @@ import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { Product } from "./pages/Product";
 import { Products } from "./pages/Products";
+import { Run } from "./pages/Run";
+import { Runs } from "./pages/Runs";
 import { Secrets } from "./pages/Secrets";
 import { Users } from "./pages/Users";
 
@@ -22,7 +24,9 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/", element: <Home /> },
       { path: "/products", element: <Products /> },
-      { path: "/products/:id", element: <Product /> },
+      { path: "/products/:id/:tab?", element: <Product /> },
+      { path: "/runs", element: <Runs /> },
+      { path: "/runs/:id", element: <Run /> },
       { path: "/environments", element: <Environments /> },
       {
         path: "/secrets",

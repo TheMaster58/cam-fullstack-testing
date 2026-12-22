@@ -6,6 +6,12 @@ export type Role = components["schemas"]["Role"];
 export type Environment = components["schemas"]["EnvironmentOut"];
 export type Service = components["schemas"]["ServiceOut"];
 export type ServiceSettings = components["schemas"]["SettingsIn"];
+export type Suite = components["schemas"]["SuiteOut"];
+export type Run = components["schemas"]["RunOut"];
+export type RunStatus = components["schemas"]["RunStatus"];
+export type Result = components["schemas"]["ResultOut"];
+export type ResultStatus = components["schemas"]["ResultStatus"];
+export type DashboardCell = components["schemas"]["CellOut"];
 export type Secret = components["schemas"]["SecretOut"];
 
 /** Why the server refused. `code` is for programs, `message` for people. */

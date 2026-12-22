@@ -219,6 +219,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/{product_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tree
+         * @description `ref` is a branch or commit; without it, the main branch.
+         */
+        get: operations["get_tree_api_products__product_id__tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{product_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_products__product_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/products/{product_id}/services": {
         parameters: {
             query?: never;
@@ -438,6 +475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/results/{result_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The same scenario in the last 20 runs in the same environment, the newest first.
+         */
+        get: operations["get_history_api_runs__run_id__results__result_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/artifacts/{path}": {
         parameters: {
             query?: never;
@@ -517,6 +574,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -540,6 +614,35 @@ export interface components {
             status: components["schemas"]["RunStatus"];
             /** Cancel Requested */
             cancel_requested: boolean;
+        };
+        /**
+         * CellOut
+         * @description How a product is doing in an environment, according to the newest run of each of its suites.
+         */
+        CellOut: {
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /**
+             * Environment Id
+             * Format: uuid
+             */
+            environment_id: string;
+            /** Passed */
+            passed: number;
+            /** Failed */
+            failed: number;
+            /** Errors */
+            errors: number;
+            /** Last Run Id */
+            last_run_id: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
         };
         /** EnvironmentIn */
         EnvironmentIn: {
@@ -594,6 +697,15 @@ export interface components {
              */
             color: "gray" | "blue" | "teal" | "green" | "yellow" | "orange" | "red" | "grape";
         };
+        /** FileOut */
+        FileOut: {
+            /** Path */
+            path: string;
+            /** Text */
+            text: string | null;
+            /** Size */
+            size: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -621,6 +733,14 @@ export interface components {
              * @enum {string}
              */
             migrations: "ok" | "outdated" | "error";
+        };
+        /** HistoryOut */
+        HistoryOut: {
+            /** Run Id */
+            run_id: number;
+            status: components["schemas"]["ResultStatus"];
+            /** Duration Ms */
+            duration_ms: number;
         };
         /**
          * JobKind
@@ -957,6 +1077,15 @@ export interface components {
             ok: boolean;
             /** Message */
             message: string;
+        };
+        /** TreeOut */
+        TreeOut: {
+            /** Ref */
+            ref: string;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Files */
+            files: string[];
         };
         /** UserOut */
         UserOut: {
@@ -1486,6 +1615,73 @@ export interface operations {
             };
         };
     };
+    get_tree_api_products__product_id__tree_get: {
+        parameters: {
+            query?: {
+                ref?: string | null;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_products__product_id__file_get: {
+        parameters: {
+            query: {
+                path: string;
+                ref?: string | null;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_services_api_products__product_id__services_get: {
         parameters: {
             query?: never;
@@ -1961,6 +2157,7 @@ export interface operations {
                 product_id?: string | null;
                 suite_id?: string | null;
                 environment_id?: string | null;
+                status?: components["schemas"]["RunStatus"][] | null;
                 before?: number | null;
                 limit?: number;
             };
@@ -2039,6 +2236,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_runs__run_id__results__result_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2169,6 +2398,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellOut"][];
                 };
             };
         };
