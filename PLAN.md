@@ -288,15 +288,15 @@ Feature: Orders API
 | Common step | Checks |
 |---|---|
 | `Given I am authenticated to {service}` / `Given I am not authenticated` | Chooses the API context with or without a bearer token for the selected environment |
-| `When I send a {METHOD} request to {path}` (+ `with JSON body:` / `with query:` / `with headers:`) | Sends the request through Playwright's `APIRequestContext` |
+| `When I send a {METHOD} request to {path}` (+ `with JSON body:` / `with query:` / `with headers:`) | Sends the request with `fetch`. Playwright's `APIRequestContext` would write the token into traces and error messages |
 | `Then the response status should be {int}` | Status code |
 | `Then the response body should contain fields:` | Every listed path exists |
 | `Then the response field {path} should equal {value}` / `should match {regex}` | Field value |
 | `When I save the response field {path} as {var}` | Chains requests |
 
-**UI tests** (`@ui`) use product step files built on role, label and test-ID locators. The `web` service's URL and login credentials come from the selected environment. While writing steps, the agent explores the live app through the **Playwright MCP server**.
+**UI tests** (`@ui`) use product step files built on role, label and test-ID locators. The `web` service's URL and login credentials come from the selected environment. The product's `login.ts` signs in once per run, before the tests start and outside of their traces, because Playwright records everything a test types. Scenarios tagged `@signed-out` start without that session. While writing steps, the agent explores the live app through the **Playwright MCP server**.
 
-**Playwright config:** `features: products/${PRODUCT}/features/**/*.feature`, `steps: [common/**/*.ts, products/${PRODUCT}/steps/**/*.ts]`. Projects: `api` (`@api`, no browser) and `ui` (`@ui`, Chromium). Reporters: `json`, `html` and `junit`, plus a small line reporter that emits progress events. Settings: `trace: retain-on-failure`, `screenshot: only-on-failure`, `retries: 1`.
+**Playwright config:** `features: products/${PRODUCT}/features/**/*.feature`, `steps: [common/**/*.ts, products/${PRODUCT}/steps/**/*.ts]`. Projects: `ui` (`@ui`, Chromium) and `api` (everything else, so that a scenario without a tag is not left out silently). Reporters: `json`, `html` and `junit`, plus a small line reporter that emits progress events. Settings: `trace: retain-on-failure`, `screenshot: only-on-failure`, `retries: 1`.
 
 **Seed pipeline `bdd-test-writer`** (every step has `requires_approval`):
 | Step | Agent | Main tools / skills |

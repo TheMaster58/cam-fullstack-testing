@@ -16,7 +16,7 @@
 | 3 ✅ | Frontend shell | 1 |
 | 4 ✅ | Job queue, worker, Docker images, compose | 1 |
 | 5 ✅ | Environments, products and services | 2 Run tests |
-| 6 | Playwright-BDD template with the common API steps | 2 |
+| 6 ✅ | Playwright-BDD template with the common API steps | 2 |
 | 7 | Git: local worktrees, GitLab, bootstrap script | 2 |
 | 8 | Token cache for the APIs under test | 2 |
 | 9 | Execute runs | 2 |
@@ -260,8 +260,8 @@ out:  report.json, junit.xml, html/, attachments in CFT_OUTPUT_DIR;
 **Rules**
 - All common steps from §8, with JSON paths such as `items[0].sku`. Saved values are used as `{var}` in paths and bodies.
 - Failure messages show expected and actual values, and never the `Authorization` header.
-- Token fixture: CAM Fullstack Testing's endpoint if a run key is set, otherwise the variable `TOKEN_<SERVICE>` for local debugging. After a 401 it refreshes the token once and repeats the request once.
-- UI login: a product may provide `products/<slug>/login.ts` exporting `login(page, {user, password})`. The fixture runs it once per worker and reuses the session.
+- Token fixture: CAM Fullstack Testing's endpoint if a run key is set, otherwise the variable `TOKEN_<SERVICE>` for local debugging. The endpoint answers `{"token": "..."}`, with `null` if the service needs none. After a 401 it refreshes the token once and repeats the request once.
+- UI login: a product may provide `products/<slug>/login.ts` exporting `login(page, {user, password})`. It runs once per run, before the tests, so that the password is not recorded in reports. All `@ui` scenarios reuse the session, except those tagged `@signed-out`.
 
 **Tests (`browser`):** the template runs against a small test server (`tests/fixtures/sut.py`): each common step passing **and** failing, token refresh, UI login, `bddgen` rejecting an undefined step.
 

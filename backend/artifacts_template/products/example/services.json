@@ -1,0 +1,4 @@
+{
+  "tasks-api": { "kind": "api", "base_url": "http://localhost:4010/api", "auth_type": "none" },
+  "tasks-web": { "kind": "web", "base_url": "http://localhost:4010", "auth_type": "none" }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "cam-fullstack-testing-artifacts",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "bddgen && playwright test",
+    "check": "tsc --noEmit",
+    "report": "playwright show-report test-results/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "playwright-bdd": "10.0.0",
+    "typescript": "5.9.3"
+  }
+}
