@@ -1,0 +1,26 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+
+# Node
+node_modules/
+*.tsbuildinfo
+
+# Playwright and local data
+.features-gen/
+playwright-report/
+test-results/
+/data/
+
+.DS_Store
+.idea/
