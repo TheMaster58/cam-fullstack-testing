@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from itertools import count
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -14,10 +14,17 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.auth.sessions import SESSION_COOKIE
 from app.config import Settings
-from app.db import Database
+from app.db import Base, Database
 from app.main import create_app
+from app.models import Role, User
+from tests.fake_github import FakeGitHub
 
+AddUser = Callable[..., Awaitable[httpx.AsyncClient]]
+_github_ids = count(1000)
+
+ORIGIN = "http://localhost:5173"
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 
@@ -30,6 +37,12 @@ def settings() -> Settings:
         database_url=url,
         redis_url=os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
         cam_secret_key=Fernet.generate_key().decode(),
+        github_client_id="client-id",
+        github_client_secret="client-secret",
+        github_oauth_callback_url="http://localhost:8000/api/auth/callback",
+        frontend_origin=ORIGIN,
+        admin_github_logins="Ada",
+        allowed_github_org="acme",
     )
 
 
@@ -50,22 +63,46 @@ async def drop_everything(db: Database) -> None:
 
 
 @pytest.fixture
-async def app(settings: Settings) -> AsyncIterator[FastAPI]:
-    app = create_app(settings)
+def github() -> FakeGitHub:
+    return FakeGitHub()
+
+
+@pytest.fixture
+async def app(settings: Settings, github: FakeGitHub) -> AsyncIterator[FastAPI]:
+    """A running app with empty tables and a fake GitHub."""
+    app = create_app(settings, github_transport=httpx.MockTransport(github.handle))
     async with app.router.lifespan_context(app):
+        async with app.state.db.engine.begin() as conn:
+            for table in reversed(Base.metadata.sorted_tables):
+                await conn.execute(table.delete())
         yield app
 
 
 @pytest.fixture
-def client_for() -> Callable[[FastAPI], Any]:
-    def make(app: FastAPI) -> httpx.AsyncClient:
-        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-        return httpx.AsyncClient(transport=transport, base_url="http://test")
+def user(app: FastAPI) -> AddUser:
+    """`await user(Role.qa)` creates a signed-in user and returns their client."""
 
-    return make
+    async def add(role: Role = Role.viewer, login: str = "") -> httpx.AsyncClient:
+        async with app.state.db.session() as session:
+            row = User(github_id=next(_github_ids), login=login or f"{role}-user", role=role)
+            session.add(row)
+            await session.commit()
+        client = make_client(app)
+        client.cookies.set(SESSION_COOKIE, await app.state.sessions.create(row.id))
+        return client
+
+    return add
+
+
+def make_client(app: FastAPI) -> httpx.AsyncClient:
+    """Behaves like the frontend in a browser: keeps cookies and sends its origin."""
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    return httpx.AsyncClient(
+        transport=transport, base_url="http://localhost:8000", headers={"Origin": ORIGIN}
+    )
 
 
 @pytest.fixture
-async def client(app: FastAPI, client_for: Callable[[FastAPI], Any]) -> AsyncIterator[httpx.AsyncClient]:
-    async with client_for(app) as client:
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    async with make_client(app) as client:
         yield client

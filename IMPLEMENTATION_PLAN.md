@@ -12,7 +12,7 @@
 |---|---|---|
 | 0 ✅ | Repo tooling, and trials of the riskiest assumptions | 1 Foundation |
 | 1 ✅ | Backend skeleton: settings, database, migrations, health | 1 |
-| 2 | GitHub login and roles | 1 |
+| 2 ✅ | GitHub login and roles | 1 |
 | 3 | Frontend shell | 1 |
 | 4 | Job queue, worker, Docker images, compose | 1 |
 | 5 | Environments, products and services | 2 Run tests |
@@ -151,7 +151,8 @@ def require_role(role: Role)                  # 403; admin > qa > viewer
 - Membership is checked at every login. A 403 from GitHub shows "your organization must approve this app".
 - Cookie: `HttpOnly`, `SameSite=Lax`, 8 h sliding, `Secure` whenever the callback URL is `https`.
 - Requests that change something must have an `Origin` equal to `FRONTEND_ORIGIN`. Exempt: the webhook (Phase 15).
-- Every router declares its role. A test walks all routes and fails for one that does not.
+- A session also ends after 24 h, because membership is checked only at login.
+- A test calls every route without a login and fails if one answers. Only health, login, callback and logout are public.
 
 **Tests:** full login with a mocked GitHub · wrong, reused or expired `state` · not a member · no organization configured: admin allowed, others refused · token stored encrypted and never returned by `/api/me` · logout ends the session · session slides and expires · role matrix · foreign `Origin` refused.
 

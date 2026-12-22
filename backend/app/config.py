@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import cam
 from pydantic import SecretStr, ValidationError, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
 
@@ -22,6 +24,13 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     cam_secret_key: SecretStr  # one or more Fernet keys, newest first
+
+    github_client_id: str
+    github_client_secret: SecretStr
+    github_oauth_callback_url: str
+    frontend_origin: str
+    admin_github_logins: Annotated[frozenset[str], NoDecode]  # lower case
+    allowed_github_org: str | None = None  # None: only admins can sign in
 
     @field_validator("database_url")
     @classmethod
@@ -38,6 +47,29 @@ class Settings(BaseSettings):
         except (cam.CamError, ValueError):
             raise ValueError("is not a valid Fernet key (see .env.example)") from None
         return value
+
+    @field_validator("frontend_origin")
+    @classmethod
+    def _origin_only(cls, value: str) -> str:
+        url = urlsplit(value)
+        if url.scheme not in ("http", "https") or value != f"{url.scheme}://{url.netloc}":
+            raise ValueError("must look like https://host or http://host:port, without a path")
+        return value
+
+    @field_validator("admin_github_logins", mode="before")
+    @classmethod
+    def _logins(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        logins = frozenset(login.strip().lower() for login in value.split(",") if login.strip())
+        if not logins:
+            raise ValueError("must name at least one GitHub user")
+        return logins
+
+    @field_validator("allowed_github_org")
+    @classmethod
+    def _empty_is_none(cls, value: str | None) -> str | None:
+        return value or None
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:

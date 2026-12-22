@@ -1,6 +1,5 @@
 import logging
-from collections.abc import AsyncIterator, Callable
-from typing import Any
+from collections.abc import AsyncIterator
 
 import cam
 import httpx
@@ -10,6 +9,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.errors import AppError
 from app.main import create_app
+from tests.conftest import make_client
 
 
 class Body(BaseModel):
@@ -17,7 +17,7 @@ class Body(BaseModel):
 
 
 @pytest.fixture
-async def failing(settings: Settings, client_for: Callable[..., Any]) -> AsyncIterator[httpx.AsyncClient]:
+async def failing(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
     """No lifespan: these routes need neither database nor Redis."""
     app = create_app(settings)
     errors = {
@@ -34,7 +34,7 @@ async def failing(settings: Settings, client_for: Callable[..., Any]) -> AsyncIt
     @app.post("/api/body")
     async def body(body: Body) -> None: ...
 
-    async with client_for(app) as client:
+    async with make_client(app) as client:
         yield client
 
 

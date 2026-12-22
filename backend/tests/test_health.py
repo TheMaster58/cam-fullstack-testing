@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -8,6 +7,7 @@ from app.config import Settings
 from app.db import Database
 from app.main import create_app
 from app.routers.health import check_health
+from tests.conftest import make_client
 
 OK = {"status": "ok", "database": "ok", "redis": "ok", "migrations": "ok"}
 
@@ -17,10 +17,10 @@ async def test_healthy(client: httpx.AsyncClient) -> None:
     assert (response.status_code, response.json()) == (200, OK)
 
 
-async def test_redis_down(settings: Settings, client_for: Callable[..., Any]) -> None:
+async def test_redis_down(settings: Settings) -> None:
     broken = settings.model_copy(update={"redis_url": type(settings.redis_url)("redis://:pw@localhost:1/0")})
     app = create_app(broken)
-    async with app.router.lifespan_context(app), client_for(app) as client:
+    async with app.router.lifespan_context(app), make_client(app) as client:
         response = await client.get("/api/health")
     assert (response.status_code, response.json()) == (503, {**OK, "status": "error", "redis": "error"})
 

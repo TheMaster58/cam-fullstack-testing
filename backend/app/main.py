@@ -5,16 +5,24 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+import httpx
+from fastapi import APIRouter, Depends, FastAPI
 from redis.asyncio import Redis
 
+from app.auth.crypto import TokenCipher
+from app.auth.deps import check_origin
+from app.auth.github import GitHubOAuth
+from app.auth.sessions import SessionStore
 from app.config import Settings, get_settings
 from app.db import Database, migrate
 from app.errors import install_error_handlers
-from app.routers import health
+from app.routers import auth, health, users
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, github_transport: httpx.AsyncBaseTransport | None = None
+) -> FastAPI:
+    """`github_transport` replaces the network in tests."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -23,8 +31,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await migrate(url)
         app.state.db = Database(url)
         app.state.redis = Redis.from_url(settings.redis_url.get_secret_value(), decode_responses=True)
+        app.state.sessions = SessionStore(app.state.redis)
+        app.state.cipher = TokenCipher(settings.cam_secret_key.get_secret_value())
         try:
-            yield
+            async with httpx.AsyncClient(transport=github_transport, timeout=10) as http:
+                app.state.github = GitHubOAuth(
+                    http,
+                    settings.github_client_id,
+                    settings.github_client_secret.get_secret_value(),
+                    settings.github_oauth_callback_url,
+                )
+                yield
         finally:
             await app.state.redis.aclose()
             await app.state.db.dispose()
@@ -36,8 +53,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.state.settings = settings
     install_error_handlers(app)
-    api = APIRouter(prefix="/api")
-    api.include_router(health.router)
+    api = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])
+    for module in (health, auth, users):
+        api.include_router(module.router)
     app.include_router(api)
     return app

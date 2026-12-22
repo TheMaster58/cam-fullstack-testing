@@ -7,6 +7,11 @@ VALID = {
     "DATABASE_URL": "postgresql+asyncpg://user:hunter2@localhost/db",
     "REDIS_URL": "redis://:hunter3@localhost:6379/0",
     "CAM_SECRET_KEY": Fernet.generate_key().decode(),
+    "GITHUB_CLIENT_ID": "id",
+    "GITHUB_CLIENT_SECRET": "hunter4",
+    "GITHUB_OAUTH_CALLBACK_URL": "https://app.example/api/auth/callback",
+    "FRONTEND_ORIGIN": "https://app.example",
+    "ADMIN_GITHUB_LOGINS": "Ada, grace",
 }
 
 
@@ -33,6 +38,8 @@ def test_a_missing_setting_is_named(monkeypatch: pytest.MonkeyPatch, name: str) 
     [
         ("DATABASE_URL", "postgresql://user:hunter2@localhost/db"),
         ("CAM_SECRET_KEY", "hunter2-is-not-a-key"),
+        ("FRONTEND_ORIGIN", "https://app.example/hunter2"),
+        ("ADMIN_GITHUB_LOGINS", " , "),
     ],
 )
 def test_an_invalid_setting_is_named_without_its_value(
@@ -47,3 +54,10 @@ def test_an_invalid_setting_is_named_without_its_value(
 
 def test_settings_do_not_show_their_values() -> None:
     assert "hunter" not in repr(load_settings(env_file=None))
+
+
+def test_lists_and_empty_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ALLOWED_GITHUB_ORG", "")
+    settings = load_settings(env_file=None)
+    assert settings.admin_github_logins == frozenset({"ada", "grace"})
+    assert settings.allowed_github_org is None

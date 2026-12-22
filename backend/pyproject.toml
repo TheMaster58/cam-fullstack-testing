@@ -7,6 +7,7 @@ dependencies = [
     "alembic~=1.20",
     "asyncpg~=0.32",
     "copilot-agent-manager",
+    "cryptography",  # version decided by CAM
     "fastapi~=0.168",
     "httpx~=0.29",
     "pydantic-settings~=2.16",
@@ -50,6 +51,7 @@ line-length = 110
 select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
+"migrations/versions/*" = ["E501", "W291"]  # generated
 "tests/*" = ["ASYNC240"]  # small files, nothing else is waiting
 
 [tool.mypy]
