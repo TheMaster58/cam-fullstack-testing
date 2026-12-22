@@ -31,8 +31,13 @@ def install_error_handlers(app: FastAPI) -> None:
     async def not_found(request: Request, exc: cam.NotFound) -> JSONResponse:
         return _response(404, "not_found", str(exc))
 
+    @app.exception_handler(cam.SecretNotFound)
+    async def secret_not_found(request: Request, exc: cam.SecretNotFound) -> JSONResponse:
+        return _response(404, "not_found", str(exc))
+
+    @app.exception_handler(cam.SecretError)
     @app.exception_handler(cam.ConfigError)
-    async def invalid_config(request: Request, exc: cam.ConfigError) -> JSONResponse:
+    async def invalid_config(request: Request, exc: cam.CamError) -> JSONResponse:
         return _response(422, "invalid_config", str(exc))
 
     @app.exception_handler(RequestValidationError)

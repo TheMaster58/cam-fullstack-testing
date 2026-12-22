@@ -3,6 +3,10 @@ import type { components, paths } from "./schema";
 
 export type User = components["schemas"]["UserOut"];
 export type Role = components["schemas"]["Role"];
+export type Environment = components["schemas"]["EnvironmentOut"];
+export type Service = components["schemas"]["ServiceOut"];
+export type ServiceSettings = components["schemas"]["SettingsIn"];
+export type Secret = components["schemas"]["SecretOut"];
 
 /** Why the server refused. `code` is for programs, `message` for people. */
 export class ApiError extends Error {

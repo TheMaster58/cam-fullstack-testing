@@ -7,6 +7,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+import cam
 from sqlalchemy import (
     BigInteger,
     DateTime,
@@ -71,6 +72,70 @@ class User(IdMixin, TimestampMixin, Base):
     role: Mapped[Role] = mapped_column(text_enum(Role, "role"), server_default=Role.viewer.value)
     gitlab_username: Mapped[str | None] = mapped_column(String(255))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ServiceKind(StrEnum):
+    api = "api"
+    web = "web"
+
+
+class AuthType(StrEnum):
+    none = "none"
+    client_credentials = "client_credentials"  # auth_secret: the client secret
+    static_bearer = "static_bearer"  # auth_secret: the token
+    ui_login = "ui_login"  # with the variables UI_USER and UI_PASSWORD
+
+
+class Environment(IdMixin, TimestampMixin, Base):
+    """Where tests run: dev, qa, uat, ..."""
+
+    __tablename__ = "environments"
+
+    slug: Mapped[str] = mapped_column(String(63), unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    is_production: Mapped[bool] = mapped_column(server_default=text("false"))
+    color: Mapped[str] = mapped_column(String(32), server_default="gray")
+
+
+class Product(IdMixin, TimestampMixin, Base):
+    __tablename__ = "products"
+
+    slug: Mapped[str] = mapped_column(String(63), unique=True)  # its folder in the test repository
+    name: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, server_default="")
+
+
+class Service(IdMixin, TimestampMixin, Base):
+    """Something a product's tests talk to. Its name is used in the tests: `"orders-api"`."""
+
+    __tablename__ = "services"
+    __table_args__ = (UniqueConstraint("product_id", "name"),)
+
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id"))
+    name: Mapped[str] = mapped_column(String(63))
+    kind: Mapped[ServiceKind] = mapped_column(text_enum(ServiceKind, "kind"))
+
+
+class ServiceEnvironment(IdMixin, TimestampMixin, Base):
+    """How to reach a service in one environment."""
+
+    __tablename__ = "service_environments"
+    __table_args__ = (UniqueConstraint("service_id", "environment_id"),)
+
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"))
+    environment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("environments.id"), index=True)
+    base_url: Mapped[str] = mapped_column(Text)
+    auth_type: Mapped[AuthType] = mapped_column(
+        text_enum(AuthType, "auth_type"), server_default=AuthType.none.value
+    )
+    token_url: Mapped[str | None] = mapped_column(Text)
+    client_id: Mapped[str | None] = mapped_column(Text)
+    auth_secret: Mapped[str | None] = mapped_column(ForeignKey(cam.models.Secret.name), index=True)
+    scope: Mapped[str | None] = mapped_column(Text)
+    token_ttl_override_s: Mapped[int | None] = mapped_column(Integer)
+    env: Mapped[dict[str, str]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    enabled: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
 class JobKind(StrEnum):

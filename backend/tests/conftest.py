@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from itertools import count
 from pathlib import Path
 
+import cam
 import httpx
 import pytest
 from cryptography.fernet import Fernet
@@ -20,6 +21,7 @@ from app.db import Base, Database
 from app.main import create_app
 from app.models import Role, User
 from tests.fake_github import FakeGitHub
+from tests.fake_services import FakeServices
 
 AddUser = Callable[..., Awaitable[httpx.AsyncClient]]
 _github_ids = count(1000)
@@ -68,13 +70,22 @@ def github() -> FakeGitHub:
 
 
 @pytest.fixture
-async def app(settings: Settings, github: FakeGitHub) -> AsyncIterator[FastAPI]:
-    """A running app with empty tables and a fake GitHub."""
-    app = create_app(settings, github_transport=httpx.MockTransport(github.handle))
+def services() -> FakeServices:
+    return FakeServices()
+
+
+@pytest.fixture
+async def app(settings: Settings, github: FakeGitHub, services: FakeServices) -> AsyncIterator[FastAPI]:
+    """A running app with empty tables, a fake GitHub and fake services under test."""
+    app = create_app(
+        settings,
+        github_transport=httpx.MockTransport(github.handle),
+        service_transport=httpx.MockTransport(services.handle),
+    )
     async with app.router.lifespan_context(app):
         async with app.state.db.engine.begin() as conn:
-            for table in reversed(Base.metadata.sorted_tables):
-                await conn.execute(table.delete())
+            tables = [*Base.metadata.tables, *cam.Base.metadata.tables]
+            await conn.execute(text(f"TRUNCATE {', '.join(tables)} CASCADE"))
         yield app
 
 

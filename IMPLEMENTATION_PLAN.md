@@ -15,7 +15,7 @@
 | 2 ✅ | GitHub login and roles | 1 |
 | 3 ✅ | Frontend shell | 1 |
 | 4 ✅ | Job queue, worker, Docker images, compose | 1 |
-| 5 | Environments, products and services | 2 Run tests |
+| 5 ✅ | Environments, products and services | 2 Run tests |
 | 6 | Playwright-BDD template with the common API steps | 2 |
 | 7 | Git: local worktrees, GitLab, bootstrap script | 2 |
 | 8 | Token cache for the APIs under test | 2 |
@@ -228,14 +228,14 @@ async def stream(run_id, after: int) -> AsyncIterator[RunEvent]   # stored event
 async def resolve_services(session, product_id, environment_id) -> list[ResolvedService]
 #   name, kind, base_url, auth_type, service_env_id; no secrets
 async def resolve_env(session, secrets, product_id, environment_id) -> dict[str, str]
-#   the services' `env` values with ${secret:X} filled in; two services giving one variable different values: ConfigError
+#   the services' `env` values with ${secret:X} filled in; two services giving one variable different values: AppError
 ```
 
 **Rules**
 - Slugs (`^[a-z][a-z0-9-]{0,62}$`) cannot change after creation, because they are folder names in Git.
 - Credentials are CAM secrets, chosen by name. The secrets page creates, replaces and deletes them, and never shows a value. A secret in use cannot be deleted; the message lists its users.
 - *Test connection*: fetches a token if the service uses one, then requests `base_url`. It shows the status or a short reason, never the token or the response body.
-- An environment that has runs cannot be deleted, because results must stay traceable.
+- An environment that has runs cannot be deleted, because results must stay traceable. (Until runs have an `environment_id`, only services keep it.)
 
 **Tests:** CRUD with roles · slug rules · order · resolving with a disabled or missing service names it · conflicting variables · no endpoint ever returns a secret value · connection test: ok, wrong credentials, unreachable, timeout.
 
@@ -345,6 +345,7 @@ def parse_report(report: dict) -> list[TestResult]
 ```
 
 **Rules**
+- Runs get an `environment_id`. From then on, an environment that has runs cannot be deleted (rule from Phase 5).
 - **Test processes run as `pwuser` and get only listed variables**, in a copy of the worktree without `.git`. No inherited environment.
 - `node_modules` is cached per lockfile hash. If the lockfile matches the worker image, nothing is installed.
 - Cancel and timeout end the whole process tree and keep the results so far.

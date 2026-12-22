@@ -6,9 +6,13 @@ import { type createBrowserRouter, type RouteObject, RouterProvider } from "reac
 import { createQueryClient } from "./auth";
 import { Layout } from "./components/Layout";
 import { RequireRole } from "./components/RequireRole";
+import { Environments } from "./pages/Environments";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
+import { Product } from "./pages/Product";
+import { Products } from "./pages/Products";
+import { Secrets } from "./pages/Secrets";
 import { Users } from "./pages/Users";
 
 export const routes: RouteObject[] = [
@@ -17,6 +21,17 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: "/", element: <Home /> },
+      { path: "/products", element: <Products /> },
+      { path: "/products/:id", element: <Product /> },
+      { path: "/environments", element: <Environments /> },
+      {
+        path: "/secrets",
+        element: (
+          <RequireRole role="admin">
+            <Secrets />
+          </RequireRole>
+        ),
+      },
       {
         path: "/users",
         element: (
