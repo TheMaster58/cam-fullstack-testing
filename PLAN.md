@@ -343,7 +343,7 @@ Feature: Orders API
 
 ## 11. Redis token caching for the APIs under test
 
-`tokens.get_token(service_env)` is the only way to get a token. There are two callers:
+`Tokens.get(service_env_id)` is the only way to get a token. There are two callers:
 - the agent tool `call_api` (in-process), and
 - the Playwright fixture, through the internal endpoint `GET /internal/runs/{run_id}/services/{name}/token[?refresh=1]` with `X-Run-Key`. It is reachable only on the internal network, and the key expires when the run ends.
 
@@ -373,8 +373,8 @@ sequenceDiagram
 ```
 
 - Tokens are cached **per service and environment**, so QA and UAT tokens never mix. Every later run, from any user, reuses a token that is still valid.
-- TTL = `expires_in − 60s`, and a lock stops parallel requests from fetching several tokens at once.
-- Tokens never reach Postgres, Git, logs, reports or traces. Admins can clear the cache for each service and environment.
+- TTL = `expires_in − 60s` (half of the lifetime for short ones), and a lock stops parallel requests from fetching several tokens at once.
+- Tokens never reach Postgres, Git, logs, reports or traces. A changed login setting or secret leads to a new token, and a refused token is renewed, so nobody has to clear the cache.
 
 ---
 

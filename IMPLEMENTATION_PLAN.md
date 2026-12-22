@@ -18,7 +18,7 @@
 | 5 ✅ | Environments, products and services | 2 Run tests |
 | 6 ✅ | Playwright-BDD template with the common API steps | 2 |
 | 7 ✅ | Git: local worktrees, GitLab, bootstrap script | 2 |
-| 8 | Token cache for the APIs under test | 2 |
+| 8 ✅ | Token cache for the APIs under test | 2 |
 | 9 | Execute runs | 2 |
 | 10 | Suites and run pages: **hand-written tests run from the UI** | 2 |
 | 11 | Agent configuration API | 3 Configuration |
@@ -309,17 +309,17 @@ class Worktree:
 
 **Interfaces**
 ```python
-async def get_token(service_env_id: UUID, *, refresh: bool = False) -> str | None    # None: auth_type none
-async def create_run_key(run_id: int, ttl_s: int) -> str;  async def revoke_run_key(run_id: int) -> None
+class Tokens:  async def get(service_env_id: UUID, *, refresh=False) -> str | None    # None: no token needed
+class RunKeys: async def create(run_id, product_id, environment_id, *, ttl_s) -> str;  async def revoke(run_id) -> None
 # GET /internal/runs/{run_id}/services/{name}/token[?refresh=1]   header X-Run-Key
 ```
 
 **Rules**
-- Lifetime `expires_in − 60 s`, or `token_ttl_override_s`. Tokens valid for less than 60 s are not cached.
+- Lifetime `expires_in − 60 s`, or `token_ttl_override_s`. Tokens that live for less than 2 minutes are shared for half of their life. If the server does not say how long, 5 minutes are assumed.
 - One fetch at a time per key. The lock has a random owner value, so an expired lock cannot be released by the wrong process.
 - A refresh within 5 s of the previous one returns the new token instead of fetching again, so 50 tests with a 401 cause one request.
 - Tokens are encrypted in Redis. Only the hash of a run key is stored. A key works for its own run's product and environment only.
-- Changing a service's settings or secret clears its cached token.
+- The name of a token in Redis depends on the login settings and the secret's last change, so changing them leads to a new token. If the login server fails, everybody waiting gets that answer, and it is asked again 5 s later.
 
 **Tests:** hit, miss, expiry · 20 parallel calls → one request · many refreshes → one request · lock holder dies · QA and UAT separate · wrong key, other run's key, ended run · identity provider errors without the client secret in the message.
 

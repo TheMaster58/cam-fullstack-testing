@@ -17,7 +17,8 @@ from app.auth.sessions import SessionStore
 from app.config import Settings, get_settings
 from app.db import Database, migrate
 from app.errors import install_error_handlers
-from app.routers import auth, environments, health, products, runs, secrets, services, users
+from app.routers import auth, environments, health, internal, products, runs, secrets, services, users
+from app.tokens import RunKeys, Tokens
 
 
 def create_app(
@@ -44,6 +45,10 @@ def create_app(
                 httpx.AsyncClient(transport=service_transport, timeout=10) as services_http,
             ):
                 app.state.services_http = services_http
+                app.state.run_keys = RunKeys(app.state.redis)
+                app.state.tokens = Tokens(
+                    app.state.db, app.state.redis, app.state.secrets, app.state.cipher, services_http
+                )
                 app.state.github = GitHubOAuth(
                     http,
                     settings.github_client_id,
@@ -68,4 +73,5 @@ def create_app(
     for module in (health, auth, users, environments, products, services, secrets, runs):
         api.include_router(module.router)
     app.include_router(api)
+    app.include_router(internal.router)
     return app

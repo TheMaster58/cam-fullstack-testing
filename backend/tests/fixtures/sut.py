@@ -21,6 +21,7 @@ class Sut:
         self.given_token = self.token  # the one the token endpoint hands out until it is asked to refresh
         self.token_requests: list[str] = []
         self.logins = 0
+        self.idp_requests = 0
 
     def services(self, **changes: Any) -> dict[str, Any]:
         return {
@@ -48,6 +49,10 @@ def run_sut() -> Iterator[Sut]:
             text = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
             if url.path.startswith("/internal/"):
                 self._token(url.path, url.query)
+            elif url.path == "/idp/token":
+                assert "client_secret=sut-secret" in text
+                sut.idp_requests += 1
+                self._json(200, {"access_token": sut.token, "expires_in": 3600})
             elif url.path.startswith("/api/"):
                 self._api(url.path.removeprefix("/api"), url.query, text)
             else:
