@@ -13,6 +13,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
 from app.models import AuthType, Environment, Product, Service, ServiceEnvironment, ServiceKind
@@ -131,15 +132,18 @@ async def list_services(product_id: UUID, user: CurrentUser, db: Db) -> list[Ser
 
 @router.post("/products/{product_id}/services", status_code=201)
 async def create_service(product_id: UUID, body: ServiceIn, admin: Admin, db: Db) -> ServiceOut:
-    await find(db, Product, product_id, "Product")
+    product = await find(db, Product, product_id, "Product")
     row = Service(product_id=product_id, name=body.name, kind=body.kind)
+    record(db, admin, "created", "service", f"{product.slug}/{body.name}")
     await add_unique(db, row, f"Service '{body.name}'")
     return ServiceOut(id=row.id, name=row.name, kind=row.kind, environments=[])
 
 
 @router.delete("/services/{service_id}", status_code=204)
 async def delete_service(service_id: UUID, admin: Admin, db: Db) -> None:
-    await db.delete(await find(db, Service, service_id, "Service"))
+    row = await find(db, Service, service_id, "Service")
+    record(db, admin, "deleted", "service", await _full_name(db, row))
+    await db.delete(row)
     await db.commit()
 
 
@@ -147,8 +151,8 @@ async def delete_service(service_id: UUID, admin: Admin, db: Db) -> None:
 async def set_settings(
     service_id: UUID, environment_id: UUID, body: SettingsIn, request: Request, admin: Admin, db: Db
 ) -> SettingsOut:
-    await find(db, Service, service_id, "Service")
-    await find(db, Environment, environment_id, "Environment")
+    service = await find(db, Service, service_id, "Service")
+    environment = await find(db, Environment, environment_id, "Environment")
     known = {s.name for s in await request.app.state.secrets.list_names(db)}
     used = cam.secrets.find_placeholders(body.env) | ({body.auth_secret} if body.auth_secret else set())
     if missing := sorted(used - known):
@@ -159,13 +163,19 @@ async def set_settings(
         db.add(row)
     for key, value in body.model_dump().items():
         setattr(row, key, value)
+    record(db, admin, "changed", "service", await _full_name(db, service), f"in {environment.slug}")
     await db.commit()
     return SettingsOut.model_validate(row)
 
 
 @router.delete("/services/{service_id}/environments/{environment_id}", status_code=204)
 async def delete_settings(service_id: UUID, environment_id: UUID, admin: Admin, db: Db) -> None:
-    await db.delete(await _existing_settings(db, service_id, environment_id))
+    row = await _existing_settings(db, service_id, environment_id)
+    service = await find(db, Service, service_id, "Service")
+    environment = await find(db, Environment, environment_id, "Environment")
+    where = f"removed from {environment.slug}"
+    record(db, admin, "changed", "service", await _full_name(db, service), where)
+    await db.delete(row)
     await db.commit()
 
 
@@ -208,6 +218,11 @@ def _why_unreachable(exc: BaseException) -> str:
             return "The service's certificate is not trusted."
         cause = cause.__cause__ or cause.__context__
     return "The service cannot be reached. Check the address and the network."
+
+
+async def _full_name(db: AsyncSession, service: Service) -> str:
+    product = await db.get_one(Product, service.product_id)
+    return f"{product.slug}/{service.name}"
 
 
 async def _settings(db: AsyncSession, service_id: UUID, environment_id: UUID) -> ServiceEnvironment | None:

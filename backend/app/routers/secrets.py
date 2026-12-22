@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, StringConstraints
 
+from app.audit import record
 from app.auth.deps import Admin, Db
 from app.environments import secret_users
 from app.routers.common import In, in_use
@@ -40,6 +41,8 @@ async def list_secrets(request: Request, admin: Admin, db: Db) -> list[SecretOut
 
 @router.put("/{name}", status_code=204)
 async def set_secret(name: str, body: SecretIn, request: Request, admin: Admin, db: Db) -> None:
+    known = {s.name for s in await request.app.state.secrets.list_names(db)}
+    record(db, admin, "changed" if name in known else "created", "secret", name)
     await request.app.state.secrets.set(db, name, body.value, body.description)
     await db.commit()
 
@@ -48,5 +51,6 @@ async def set_secret(name: str, body: SecretIn, request: Request, admin: Admin, 
 async def delete_secret(name: str, request: Request, admin: Admin, db: Db) -> None:
     if users := (await secret_users(db)).get(name):
         raise in_use(f"Secret '{name}'", users)
+    record(db, admin, "deleted", "secret", name)
     await request.app.state.secrets.delete(db, name)
     await db.commit()

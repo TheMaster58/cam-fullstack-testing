@@ -101,14 +101,14 @@ class World(Setup):
         return [(e["type"], e["payload"]) for e in map(json.loads, data) if e]
 
     @asynccontextmanager
-    async def worker(self, **changes: Any) -> AsyncIterator[Executor]:
+    async def worker(self, concurrency: int = 2, **changes: Any) -> AsyncIterator[Executor]:
         state = self.app.state
         settings = state.settings.model_copy(update=changes)
         async with httpx.AsyncClient() as http:
             executor = Executor(settings, state.db, state.redis, self.host, http)
             stop = asyncio.Event()
             work = {JobKind.execute: Work(executor.handle)}
-            task = asyncio.create_task(run_worker(state.db, state.redis, work, 2, stop, FAST))
+            task = asyncio.create_task(run_worker(state.db, state.redis, work, concurrency, stop, FAST))
             try:
                 yield executor
             finally:

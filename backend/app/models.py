@@ -72,6 +72,23 @@ class User(IdMixin, TimestampMixin, Base):
     role: Mapped[Role] = mapped_column(text_enum(Role, "role"), server_default=Role.viewer.value)
     gitlab_username: Mapped[str | None] = mapped_column(String(255))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Notifications are the events of their runs. This is the newest one they have seen.
+    notifications_seen_id: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+
+
+class AuditEntry(Base):
+    """A change of the configuration, a secret or a role."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    user_login: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    details: Mapped[str] = mapped_column(Text, server_default="")
 
 
 class ServiceKind(StrEnum):
@@ -307,9 +324,21 @@ class RunStep(IdMixin, TimestampMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+# Whoever has started the run is told about these
+NOTIFYING_EVENTS = ("run.awaiting_review", "run.failed", "run.error", "run.passed", "run.completed")
+
+
 class RunEvent(Base):
     __tablename__ = "run_events"
-    __table_args__ = (Index(None, "run_id", "id"),)
+    __table_args__ = (
+        Index(None, "run_id", "id"),
+        Index(
+            "ix_run_events_notifying",
+            "run_id",
+            "id",
+            postgresql_where=text(f"type IN {NOTIFYING_EVENTS}"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))

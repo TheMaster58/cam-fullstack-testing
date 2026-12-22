@@ -37,7 +37,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -m "not browser and not gitlab and not image and not live"
+      - run: uv run pytest -m "not browser and not gitlab and not image and not containers and not live"
 
   browser: # tests that run Playwright
     runs-on: ubuntu-latest
@@ -100,6 +100,9 @@ jobs:
   images: # without the worker's, which is 4 GB of browsers
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: only-for-ci
+      REDIS_PASSWORD: only-for-ci
     steps:
       - uses: actions/checkout@v7
       - run: cp backend/.env.example backend/.env && docker compose config --quiet

@@ -21,7 +21,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 
-from app import discovery, poller
+from app import discovery, logs, poller, retention
 from app.cam_setup import running_cam
 from app.config import forget_secrets, get_settings
 from app.db import Database
@@ -109,7 +109,8 @@ class _Worker:
         if job is None:
             return False
         running = self._running[job.id] = _Running(JobContext(job, self._db, self._redis))
-        running.task = asyncio.create_task(self._run_job(running))
+        with logs.about(run=job.run_id):
+            running.task = asyncio.create_task(self._run_job(running))
         return True
 
     async def _beat(self) -> None:
@@ -212,6 +213,7 @@ class _Worker:
 
 async def main(kind: JobKind) -> None:
     settings = get_settings()
+    logs.setup(settings.log_format)
     forget_secrets()
     stop = asyncio.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
@@ -231,7 +233,12 @@ async def main(kind: JobKind) -> None:
             host = settings.gitlab(gitlab_http)
             if kind == JobKind.execute:
                 work: dict[JobKind, Work] = {kind: Work(Executor(settings, db, redis, host, http).handle)}
-                await run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
+                await asyncio.gather(
+                    run_worker(db, redis, work, concurrency, stop, alive_file=alive_file),
+                    retention.serve(  # here, because this worker has written the reports
+                        db, settings.artifacts_dir, stop, artifact_days=settings.artifact_retention_days
+                    ),
+                )
             else:
                 async with running_cam(settings) as secrets, cam.Runtime(secrets=secrets) as runtime:
                     work = {kind: Generator(settings, db, redis, host, http, runtime).work}
@@ -246,7 +253,6 @@ async def main(kind: JobKind) -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser()
     parser.add_argument("kind", choices=list(JobKind), type=JobKind)
     asyncio.run(main(parser.parse_args().kind))

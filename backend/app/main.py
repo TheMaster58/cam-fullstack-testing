@@ -9,6 +9,7 @@ import httpx
 from fastapi import APIRouter, Depends, FastAPI
 from redis.asyncio import Redis
 
+from app import logs
 from app.auth.crypto import TokenCipher
 from app.auth.deps import check_origin
 from app.auth.github import GitHubOAuth
@@ -21,6 +22,7 @@ from app.git_host.base import GitHost
 from app.git_host.source import RepoSource
 from app.routers import (
     agents,
+    audit_log,
     auth,
     dashboard,
     environments,
@@ -28,6 +30,7 @@ from app.routers import (
     health,
     internal,
     mcp_servers,
+    notifications,
     pipelines,
     products,
     prompts,
@@ -39,6 +42,7 @@ from app.routers import (
     steps,
     suites,
     tools,
+    trends,
     users,
     webhooks,
 )
@@ -54,6 +58,9 @@ def create_app(
 ) -> FastAPI:
     """The transports and `git_host` replace the network in tests."""
     settings = settings or get_settings()
+    if settings.log_format == "json":
+        logs.setup("json")
+    logs.hide_keys()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -113,6 +120,9 @@ def create_app(
         runs,
         steps,
         dashboard,
+        trends,
+        notifications,
+        audit_log,
         agents,
         prompts,
         skills,

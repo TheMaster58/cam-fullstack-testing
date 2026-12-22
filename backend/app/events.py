@@ -7,6 +7,7 @@ only passed on to whoever is watching.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import AsyncGenerator
 from dataclasses import asdict, dataclass
@@ -14,12 +15,14 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.models import Run, RunEvent
 
+logger = logging.getLogger(__name__)
 _EVENT_LOCK = 7281  # first key of the advisory lock; the second one is the run
 
 
@@ -63,7 +66,10 @@ async def publish_live(
     agent: str | None = None,
 ) -> None:
     event = {"type": type, "agent": agent, "payload": payload, "step_id": str(step_id) if step_id else None}
-    await redis.publish(f"run:{run_id}", json.dumps(event))
+    try:
+        await redis.publish(f"run:{run_id}", json.dumps(event))
+    except (RedisError, OSError):
+        logger.debug("Redis cannot be reached")  # nobody can watch now, but the run goes on
 
 
 async def stream(

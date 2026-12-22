@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
 from app.models import Run, RunStatus, TestSuite
@@ -70,6 +71,7 @@ async def list_pipelines(user: CurrentUser, db: Db) -> list[PipelineOut]:
 async def create_pipeline(body: PipelineIn, admin: Admin, db: Db) -> PipelineOut:
     await check_exist(db, Agent, [s.agent_id for s in body.steps], "Agent")
     async with saving(db, f"Pipeline '{body.name}'"):
+        record(db, admin, "created", "pipeline", body.name)
         row = Pipeline(name=body.name, description=body.description)
         db.add(row)
         await db.flush()
@@ -92,6 +94,7 @@ async def update_pipeline(
     await check_exist(db, Agent, [s.agent_id for s in body.steps], "Agent")
     async with saving(db, f"Pipeline '{body.name}'"):
         row.name, row.description = body.name, body.description
+        record(db, admin, "changed", "pipeline", body.name)
         await db.execute(delete(PipelineStep).where(PipelineStep.pipeline_id == pipeline_id))
         _add_steps(db, pipeline_id, body)
     return await _one(db, pipeline_id)
@@ -104,6 +107,7 @@ async def delete_pipeline(pipeline_id: UUID, admin: Admin, db: Db) -> None:
     await _check_not_running(db, row)
     suites = await db.scalars(select(TestSuite.name).where(TestSuite.pipeline_id == pipeline_id))
     users = [f"suite '{name}'" for name in suites]
+    record(db, admin, "deleted", "pipeline", row.name)
     await delete_unused(db, Pipeline, pipeline_id, f"Pipeline '{row.name}'", users)
 
 

@@ -308,10 +308,13 @@ async def test_edit_only_in_review(studio: Studio, step: Any) -> None:
 
 async def test_open_reviews(studio: Studio, step: Any, rita: httpx.AsyncClient) -> None:
     """On the dashboard. Those of runs that you have started come first."""
+    await studio.another_suite()
     environment = {"environment_id": studio.qa["id"], "instructions": "x"}
     url = f"/api/suites/{studio.suite_row['id']}/generate"
     own = (await rita.post(url, json=environment)).json()["id"]
     await studio.review({"products/orders/b.md": "b\n"}, run_id=own)
+    third = {"name": "Third", "pipeline_id": studio.pipeline["id"], "spec": "x"}
+    studio.suite_row = await studio.suite(**third)
     await studio.generate()  # nothing to review yet
 
     async def listed(client: httpx.AsyncClient) -> list[tuple[int, bool, str]]:

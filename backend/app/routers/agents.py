@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
 from app.routers.common import (
@@ -102,6 +103,7 @@ async def create_agent(body: AgentIn, admin: Admin, db: Db) -> AgentOut:
     """An agent with problems can be saved, but not run. The answer lists them."""
     await _check_references(db, body)
     async with saving(db, f"Agent '{body.name}'"):
+        record(db, admin, "created", "agent", body.name)
         row = Agent(**body.model_dump(exclude=_LINKS))
         db.add(row)
         await db.flush()
@@ -122,6 +124,7 @@ async def update_agent(agent_id: UUID, body: AgentIn, version: Version, admin: A
         raise AppError(422, "own_subagent", "An agent cannot be its own sub-agent")
     await _check_references(db, body)
     async with saving(db, f"Agent '{body.name}'"):
+        record(db, admin, "changed", "agent", body.name)
         for name, value in body.model_dump(exclude=_LINKS).items():
             setattr(row, name, value)
         for link in (AgentTool, AgentSkill, AgentScript):
@@ -148,6 +151,7 @@ async def delete_agent(agent_id: UUID, admin: Admin, db: Db) -> None:
         .distinct()
     )
     users = [*(f"the agent {name}" for name in parents), *(f"the pipeline {name}" for name in pipelines)]
+    record(db, admin, "deleted", "agent", row.name)
     await delete_unused(db, Agent, agent_id, f"Agent '{row.name}'", users)
 
 

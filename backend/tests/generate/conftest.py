@@ -43,6 +43,10 @@ class Studio(World):
             name="Orders: Smoke!", pipeline_id=self.pipeline["id"], spec="Test the orders."
         )
 
+    async def another_suite(self) -> None:
+        """For a second run at the same time, because a suite can only have one."""
+        self.suite_row = await self.suite(name="More", pipeline_id=self.pipeline["id"], spec="Test more.")
+
     async def generate(self, instructions: str = "Only GET.", **values: Any) -> int:
         body = {"environment_id": self.qa["id"], "instructions": instructions} | values
         run = await self.ok("POST", f"/suites/{self.suite_row['id']}/generate", body)

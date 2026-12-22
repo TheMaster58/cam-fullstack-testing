@@ -23,7 +23,18 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 Some tests need more and only run when asked for:
 - `uv run pytest -m gitlab`: the local GitLab ([setup](../docs/GITLAB_SETUP.md))
 - `uv run pytest -m image`: `docker compose build worker-tests` before it; checks that test code cannot reach our secrets, and the browser of the agents
+- `uv run pytest -m containers`: `docker compose build` before it; starts a copy of the app with its own data and restarts every container during runs; some minutes
 - `uv run pytest -m live`: an agent writes tests with the real Copilot, using your Copilot login; about a minute and a few requests
+
+## A new encryption key
+
+Secrets and the GitHub tokens of users are encrypted with `CAM_SECRET_KEY`. To replace the key:
+
+1. Put a new key in front of the old one, separated by a comma, and restart the API and all workers.
+2. `docker compose run --rm api python -m app.scripts.rotate_keys` (or `uv run python -m app.scripts.rotate_keys`)
+3. Remove the old key and restart them again.
+
+Backups of the database that are older than this still need the old key.
 
 ## Agents
 

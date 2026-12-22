@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import Field
 from sqlalchemy import select
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.models import Role, User
 from app.routers.common import In, Out, Slug, Text, Version, add_unique, delete_unused, find, find_version
@@ -48,6 +49,7 @@ async def list_scripts(user: CurrentUser, db: Db) -> list[ScriptOut]:
 @router.post("", status_code=201)
 async def create_script(body: ScriptIn, admin: Admin, db: Db) -> ScriptOut:
     row = Script(**body.model_dump())
+    record(db, admin, "created", "script", body.name)
     await add_unique(db, row, f"Script '{body.name}'")
     return _out(row, admin)
 
@@ -62,6 +64,7 @@ async def update_script(script_id: UUID, body: ScriptIn, version: Version, admin
     row = await find_version(db, Script, script_id, "Script", version)
     for name, value in body.model_dump().items():
         setattr(row, name, value)
+    record(db, admin, "changed", "script", body.name)
     await add_unique(db, row, f"Script '{body.name}'")
     return _out(row, admin)
 
@@ -72,4 +75,5 @@ async def delete_script(script_id: UUID, admin: Admin, db: Db) -> None:
     agents = await db.scalars(
         select(Agent.name).join(AgentScript).where(AgentScript.script_id == script_id).order_by(Agent.name)
     )
+    record(db, admin, "deleted", "script", row.name)
     await delete_unused(db, Script, script_id, f"Script '{row.name}'", [f"the agent {a}" for a in agents])

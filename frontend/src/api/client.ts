@@ -16,6 +16,9 @@ export type StepDetails = components["schemas"]["StepDetailsOut"];
 export type StepStatus = components["schemas"]["StepStatus"];
 export type FileDiff = components["schemas"]["FileDiffOut"];
 export type ReviewComment = components["schemas"]["CommentOut"];
+export type Notification = components["schemas"]["NotificationOut"];
+export type TrendDay = components["schemas"]["DayOut"];
+export type TrendScenario = components["schemas"]["ScenarioOut"];
 export type DashboardCell = components["schemas"]["CellOut"];
 export type Secret = components["schemas"]["SecretOut"];
 

@@ -1,11 +1,18 @@
-import { Anchor, Badge, Group, Loader, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Group, Loader, Stack, Table, Text, Title } from "@mantine/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { DashboardCell, Role } from "../api/client";
-import { useMe } from "../auth";
+import { includesRole, useMe } from "../auth";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { RunTable } from "../components/RunList";
-import { dashboardQuery, environmentsQuery, productsQuery, reviewsQuery, runsQuery } from "../queries";
+import {
+  dashboardQuery,
+  environmentsQuery,
+  productsQuery,
+  healthQuery,
+  reviewsQuery,
+  runsQuery,
+} from "../queries";
 
 const CAN: Record<Role, string> = {
   viewer: "You can look at everything. Ask an admin if you want to write or run tests.",
@@ -29,6 +36,7 @@ export function Home() {
       <Stack>
         <Title order={2}>Welcome</Title>
         <Text>{CAN[me.role]}</Text>
+        <GitLabProblem />
         <Reviews />
         <Text>
           No tests have run yet. Open one of the{" "}
@@ -42,6 +50,7 @@ export function Home() {
   return (
     <Stack>
       <Title order={2}>Dashboard</Title>
+      <GitLabProblem />
       <Reviews />
       <Text c="dimmed">Scenarios that passed in the newest run of each suite.</Text>
       <Table.ScrollContainer minWidth={200 + environments.data.length * 180}>
@@ -173,5 +182,18 @@ function Reviews() {
         </Table>
       </Table.ScrollContainer>
     </Stack>
+  );
+}
+
+/** For admins, who can do something about it. */
+function GitLabProblem() {
+  const { data: me } = useMe();
+  const isAdmin = !!me && includesRole(me, "admin");
+  const { data: health } = useQuery({ ...healthQuery, enabled: isAdmin });
+  if (!health?.gitlab_problem) return null;
+  return (
+    <Alert color={health.gitlab === "error" ? "red" : "orange"} title="GitLab needs your attention">
+      {health.gitlab_problem}
+    </Alert>
   );
 }

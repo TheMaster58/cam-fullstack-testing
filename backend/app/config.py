@@ -7,7 +7,7 @@ import re
 import ssl
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
 import cam
@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     execute_concurrency: int = Field(2, ge=1)  # jobs at the same time, per worker
     generate_concurrency: int = Field(2, ge=1)
     execute_timeout_s: int = Field(1800, ge=1)
+    max_active_runs_per_user: int = Field(10, ge=1)  # waiting or running; more are refused
+    max_active_runs: int = Field(50, ge=1)
+    artifact_retention_days: int = Field(30, ge=1)  # reports, traces and videos; results stay
+    log_format: Literal["text", "json"] = "text"
     internal_api_url: str = "http://localhost:8000"  # how tests reach us to get tokens
 
     data_dir: Path = ENV_FILE.parents[1] / "data"  # local copies; every process has its own part

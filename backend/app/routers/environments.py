@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from sqlalchemy import func, select
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
 from app.models import Environment, Product, Run, Service, ServiceEnvironment, TestSuite
@@ -47,6 +48,7 @@ async def list_environments(user: CurrentUser, db: Db) -> list[EnvironmentOut]:
 async def create_environment(body: EnvironmentIn, admin: Admin, db: Db) -> EnvironmentOut:
     last = await db.scalar(select(func.max(Environment.sort_order)))
     row = Environment(**body.model_dump(), sort_order=(last or 0) + 1)
+    record(db, admin, "created", "environment", body.slug)
     await add_unique(db, row, f"Environment '{body.slug}'")
     return EnvironmentOut.model_validate(row)
 
@@ -58,6 +60,7 @@ async def order_environments(body: OrderIn, admin: Admin, db: Db) -> None:
         raise AppError(409, "outdated", "The environments have changed. Reload the page and try again.")
     for position, id in enumerate(body.ids, start=1):
         rows[id].sort_order = position
+    record(db, admin, "changed", "environment", "all", "their order")
     await db.commit()
 
 
@@ -68,6 +71,7 @@ async def update_environment(
     row = await find(db, Environment, environment_id, "Environment")
     for key, value in body.model_dump().items():
         setattr(row, key, value)
+    record(db, admin, "changed", "environment", row.slug)
     await db.commit()
     return EnvironmentOut.model_validate(row)
 
@@ -91,5 +95,6 @@ async def delete_environment(environment_id: UUID, admin: Admin, db: Db) -> None
     )
     if names := [f"the suite {name}" for name in suites]:
         raise in_use(f"Environment '{row.slug}'", names)
+    record(db, admin, "deleted", "environment", row.slug)
     await db.delete(row)
     await db.commit()

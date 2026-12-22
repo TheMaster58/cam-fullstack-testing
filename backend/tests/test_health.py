@@ -16,6 +16,7 @@ OK = {
     "migrations": "ok",
     "gitlab": "ok",
     "gitlab_problem": None,
+    "gitlab_token_expires": None,
 }
 
 

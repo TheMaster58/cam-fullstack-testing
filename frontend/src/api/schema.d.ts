@@ -802,6 +802,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trends
+         * @description How tests did in the last days, today included. Runs that were stopped or broken do not count.
+         */
+        get: operations["get_trends_api_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notifications
+         * @description What happened to the runs you have started, in the last 30 days.
+         */
+        get: operations["get_notifications_api_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Notifications */
+        post: operations["read_notifications_api_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Log
+         * @description Changes to the configuration, secrets and roles, the newest first. `before`: the last id you have.
+         */
+        get: operations["get_audit_log_api_audit_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -1252,6 +1329,26 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** AuditOut */
+        AuditOut: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** User */
+            user: string;
+            /** Action */
+            action: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Details */
+            details: string;
+        };
         /**
          * AuthType
          * @enum {string}
@@ -1346,6 +1443,20 @@ export interface components {
             input_schema: {
                 [key: string]: unknown;
             };
+        };
+        /** DayOut */
+        DayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Runs */
+            runs: number;
+            /** Passed */
+            passed: number;
+            /** Failed */
+            failed: number;
         };
         /** DiscoveryOut */
         DiscoveryOut: {
@@ -1487,9 +1598,11 @@ export interface components {
              * Gitlab
              * @enum {string}
              */
-            gitlab: "ok" | "error";
+            gitlab: "ok" | "warning" | "error";
             /** Gitlab Problem */
             gitlab_problem: string | null;
+            /** Gitlab Token Expires */
+            gitlab_token_expires: string | null;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -1634,6 +1747,35 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "review" | "failed" | "completed";
+            run: components["schemas"]["RunOut"];
+            /** Agent */
+            agent: string | null;
+            /** Position */
+            position: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Unread */
+            unread: boolean;
+        };
+        /** NotificationsOut */
+        NotificationsOut: {
+            /** Unread */
+            unread: number;
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
         };
         /** OrderIn */
         OrderIn: {
@@ -1835,6 +1977,11 @@ export interface components {
              */
             created_at: string;
         };
+        /** ReadIn */
+        ReadIn: {
+            /** Up To */
+            up_to: number;
+        };
         /** RerunIn */
         RerunIn: {
             /** Feedback */
@@ -1945,6 +2092,24 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "queued" | "running" | "awaiting_review" | "passed" | "failed" | "completed" | "rejected" | "error" | "cancelled";
+        /** ScenarioOut */
+        ScenarioOut: {
+            product: components["schemas"]["NamedRef"];
+            /** Project */
+            project: string;
+            /** Feature Path */
+            feature_path: string;
+            /** Scenario Name */
+            scenario_name: string;
+            /** Runs */
+            runs: number;
+            /** Flaky */
+            flaky: number;
+            /** Average Ms */
+            average_ms: number;
+            /** Last Run Id */
+            last_run_id: number;
+        };
         /** ScriptIn */
         ScriptIn: {
             /** Name */
@@ -2346,6 +2511,15 @@ export interface components {
             commit_sha: string;
             /** Files */
             files: string[];
+        };
+        /** TrendsOut */
+        TrendsOut: {
+            /** Days */
+            days: components["schemas"]["DayOut"][];
+            /** Flaky */
+            flaky: components["schemas"]["ScenarioOut"][];
+            /** Slowest */
+            slowest: components["schemas"]["ScenarioOut"][];
         };
         /** UserOut */
         UserOut: {
@@ -4030,6 +4204,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"][];
+                };
+            };
+        };
+    };
+    get_trends_api_trends_get: {
+        parameters: {
+            query?: {
+                product_id?: string | null;
+                environment_id?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notifications_api_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+        };
+    };
+    read_notifications_api_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_log_api_audit_log_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

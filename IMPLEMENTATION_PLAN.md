@@ -27,7 +27,7 @@
 | 14 ✅ | Orchestrator and step job | 4 |
 | 15 ✅ | Review API, webhook and poller | 4 |
 | 16 ✅ | Review pages: **agents write tests, people approve them** | 4 |
-| 17 | Hardening | 5 |
+| 17 ✅ | Hardening | 5 |
 | 18 | Enterprise rehearsal and release | 5 |
 
 ---
@@ -574,6 +574,18 @@ async def cancel(db, host, run_id, user) -> Run
 - **Trends:** pass rate over time, flaky scenarios, slowest scenarios.
 - **Audit log:** who changed configuration, secrets (names only) and roles.
 - **Operation:** structured logs with run and step numbers; health includes GitLab and warns 14 days before its token expires; key rotation for CAM secrets **and** user tokens.
+- **Files:** `app/{limits,audit,retention,logs}.py`, `app/scripts/rotate_keys.py`, `app/routers/{notifications,trends,audit_log}.py`, `frontend/src/pages/{Trends,AuditLog}.tsx`, `components/{Notifications,PassRateChart}.tsx`, `tests/operation/`, `tests/execute/test_load.py`
+
+**Rules**
+- A run over the limit is refused (429). Runs in review do not count, and re-runs of a step are never refused because of the limits.
+- Notifications come from the stored events of the runs a person has started, of the last 30 days. Stopped and rejected runs are not in the list, since a person did that.
+- After 90 days all details of a finished run go (messages, tools, log). Its states (`run.*`), results and totals stay.
+- A run whose worker is restarted ends as *Could not run* or *Failed* and can be started again. It does not start by itself, because tests may have changed data.
+- All events of a run are stored before its last one. A viewer's page stops listening there.
+- Tests run next to Postgres and Redis before anybody has reviewed them, so both need long random passwords, which only root can read in the workers.
+- Access logs contain no login codes and no keys of reports.
+- Not in the audit log: the admin role that `ADMIN_GITHUB_LOGINS` gives at login, and what scripts change.
+
 - **Tests:** a load test with 20 parallel execute runs; restarting each container during a run; `/security-review` of the whole repo, findings fixed.
 
 **Done when:** restarting any container at any time leaves no run stuck.

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
+from app.audit import record
 from app.auth.deps import Admin, Db
 from app.errors import AppError
 from app.models import Role, User
@@ -40,6 +41,8 @@ async def set_role(user_id: UUID, body: RoleIn, request: Request, admin: Admin, 
         raise AppError(404, "not_found", "User not found")
     if body.role != Role.admin and user.login.lower() in request.app.state.settings.admin_github_logins:
         raise AppError(409, "configured_admin", f"{user.login} is an admin by ADMIN_GITHUB_LOGINS")
+    if body.role != user.role:
+        record(db, admin, "changed", "role", user.login, f"{user.role} → {body.role}")
     user.role = body.role
     await db.commit()
     return UserOut.model_validate(user)

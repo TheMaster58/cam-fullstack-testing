@@ -1,0 +1,41 @@
+.chart {
+  --series: light-dark(#257de0, #338ced);
+  --surface: var(--mantine-color-body);
+  --grid: light-dark(#e6e6e6, #3a3a3a);
+  --ink: light-dark(#666666, #9c9c9c);
+  display: block;
+  touch-action: pan-y;
+}
+.chart text {
+  fill: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  stroke: var(--grid);
+}
+.crosshair {
+  stroke: var(--ink);
+}
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dot {
+  fill: var(--series);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.chart .value {
+  fill: var(--mantine-color-text);
+  font-weight: 600;
+}
+.tooltip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}

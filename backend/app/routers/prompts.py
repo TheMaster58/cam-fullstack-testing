@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.routers.common import In, Out, Slug, Text, Version, delete_unused, find, find_version, saving
 
@@ -81,6 +82,7 @@ async def create_prompt(body: PromptIn, admin: Admin, db: Db) -> PromptOut:
     async with saving(db, f"Prompt '{body.name}'"):
         prompt = await cam.prompts.create_prompt(db, body.name, body.content, admin.login, body.note)
         prompt.description = body.description
+        record(db, admin, "created", "prompt", body.name)
     return await _load(db, prompt.id)
 
 
@@ -97,6 +99,7 @@ async def update_prompt(
     row = await find_version(db, Prompt, prompt_id, "Prompt", version)
     async with saving(db, f"Prompt '{body.name}'"):
         row.name, row.description = body.name, body.description
+        record(db, admin, "changed", "prompt", body.name)
     return await _load(db, prompt_id)
 
 
@@ -104,6 +107,7 @@ async def update_prompt(
 async def delete_prompt(prompt_id: UUID, admin: Admin, db: Db) -> None:
     row = await find(db, Prompt, prompt_id, "Prompt")
     agents = await db.scalars(select(Agent.name).where(Agent.prompt_id == prompt_id).order_by(Agent.name))
+    record(db, admin, "deleted", "prompt", row.name)
     await delete_unused(db, Prompt, prompt_id, f"Prompt '{row.name}'", [f"the agent {a}" for a in agents])
 
 
@@ -112,7 +116,8 @@ async def add_version(
     prompt_id: UUID, body: PromptVersionIn, version: Version, admin: Admin, db: Db
 ) -> PromptOut:
     """Text that equals the active version is not saved again."""
-    await find_version(db, Prompt, prompt_id, "Prompt", version)
+    row = await find_version(db, Prompt, prompt_id, "Prompt", version)
+    record(db, admin, "changed", "prompt", row.name, "new text")
     await cam.prompts.create_version(db, prompt_id, body.content, admin.login, body.note, body.activate)
     await db.commit()
     return await _load(db, prompt_id)
@@ -120,6 +125,8 @@ async def add_version(
 
 @router.post("/{prompt_id}/versions/{version_id}/activate")
 async def activate_version(prompt_id: UUID, version_id: UUID, admin: Admin, db: Db) -> PromptOut:
+    row = await find(db, Prompt, prompt_id, "Prompt")
+    record(db, admin, "changed", "prompt", row.name, "another version is active")
     await cam.prompts.activate(db, prompt_id, version_id)
     await db.commit()
     return await _load(db, prompt_id)

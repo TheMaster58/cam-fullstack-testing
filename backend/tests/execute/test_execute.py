@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.execute import _Progress
+from app.models import RunEvent
+from app.redact import Redactor
 from app.tokens import Tokens
 from tests.conftest import Serve
 from tests.execute.conftest import World
@@ -214,3 +221,29 @@ async def test_settings_are_checked_again_at_the_start(world: World) -> None:
     async with world.worker():
         ended = await world.finished(run)
     assert ended["status"] == "error" and "production" in ended["error"]
+
+
+async def test_nothing_comes_after_the_end(world: World) -> None:
+    """Even if the database was busy when the tests ended."""
+    run = await world.start(await world.suite())
+    begin, writes = world.app.state.db.begin, 0
+
+    class SlowAtFirst:
+        @asynccontextmanager
+        async def begin(self) -> AsyncIterator[AsyncSession]:
+            nonlocal writes
+            writes += 1
+            if writes == 1:
+                await asyncio.sleep(1)
+            async with begin() as session:
+                yield session
+
+    async with _Progress(SlowAtFirst(), run["id"], Redactor([])) as progress:  # type: ignore[arg-type]
+        progress.line("first")
+        while not writes:  # noqa: ASYNC110
+            await asyncio.sleep(0.05)
+        progress.line("second")
+    async with world.app.state.db.session() as session:
+        stored = select(RunEvent.payload).where(RunEvent.run_id == run["id"], RunEvent.type == "log")
+        logs = (await session.scalars(stored.order_by(RunEvent.id))).all()
+    assert [log["text"] for log in logs] == ["first", "second"]

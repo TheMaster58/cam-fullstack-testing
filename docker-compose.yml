@@ -1,15 +1,17 @@
 # The whole app: docker compose up --build, then http://localhost:8088
-# Uses backend/.env, except for the values below. Postgres and Redis are not reachable from outside.
+# Uses backend/.env, except for the values below. Postgres and Redis are not reachable from outside, but from
+# the workers, where tests run that nobody has reviewed yet: they need the passwords in .env (see .env.example).
 name: cam-fullstack-testing
 
 x-backend: &backend
   env_file: backend/.env
   environment: &backend-env
-    DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/app
-    REDIS_URL: redis://redis:6379/0
+    DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:?see .env.example}@postgres:5432/app
+    REDIS_URL: redis://:${REDIS_PASSWORD:?see .env.example}@redis:6379/0
     FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8088}
     TEST_DATABASE_URL: ""
     INTERNAL_API_URL: http://api:8000 # where tests get their tokens
+    LOG_FORMAT: json
   volumes: ["artifacts:/artifacts"]
   init: true
   restart: unless-stopped
@@ -30,7 +32,7 @@ x-worker: &worker
 services:
   postgres:
     image: postgres:16
-    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: app }
+    environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: app }
     volumes: ["postgres:/var/lib/postgresql/data"]
     restart: unless-stopped
     healthcheck:
@@ -40,7 +42,8 @@ services:
 
   redis:
     image: redis:8
-    command: ["redis-server", "--save", "", "--appendonly", "no"] # sessions and cached tokens only
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD}"] # sessions and cached tokens only
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD}" }
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

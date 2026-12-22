@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import AfterValidator, Field
 from sqlalchemy import select
 
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.routers.common import In, Out, Slug, Text, Version, add_unique, delete_unused, find, find_version
 
@@ -50,6 +51,7 @@ async def list_skills(user: CurrentUser, db: Db) -> list[SkillOut]:
 @router.post("", status_code=201)
 async def create_skill(body: SkillIn, admin: Admin, db: Db) -> SkillOut:
     row = Skill(**body.model_dump())
+    record(db, admin, "created", "skill", body.name)
     await add_unique(db, row, f"Skill '{body.name}'")
     return SkillOut.model_validate(row)
 
@@ -64,6 +66,7 @@ async def update_skill(skill_id: UUID, body: SkillIn, version: Version, admin: A
     row = await find_version(db, Skill, skill_id, "Skill", version)
     for name, value in body.model_dump().items():
         setattr(row, name, value)
+    record(db, admin, "changed", "skill", body.name)
     await add_unique(db, row, f"Skill '{body.name}'")
     return SkillOut.model_validate(row)
 
@@ -74,4 +77,5 @@ async def delete_skill(skill_id: UUID, admin: Admin, db: Db) -> None:
     agents = await db.scalars(
         select(Agent.name).join(AgentSkill).where(AgentSkill.skill_id == skill_id).order_by(Agent.name)
     )
+    record(db, admin, "deleted", "skill", row.name)
     await delete_unused(db, Skill, skill_id, f"Skill '{row.name}'", [f"the agent {a}" for a in agents])

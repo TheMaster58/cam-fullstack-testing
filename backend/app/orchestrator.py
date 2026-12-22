@@ -70,6 +70,7 @@ async def start_generate(
     text = "\n\n".join(part.strip() for part in (suite.spec, instructions) if part.strip())
     if not text:
         raise AppError(422, "no_input", "Say what to test, in the suite or in the instructions")
+    await _check_no_other(session, suite.id)
     await resolve_services(session, suite.product_id, environment.id)
     product = await session.get_one(Product, suite.product_id)
     run = Run(
@@ -104,6 +105,20 @@ async def start_generate(
     await session.flush()
     await _queue(session, run, _groups(steps)[0], user.id)
     return run
+
+
+async def _check_no_other(session: AsyncSession, suite_id: UUID) -> None:
+    """Two runs would write the same tests. The lock lasts until the caller commits."""
+    suite = await session.get_one(TestSuite, suite_id, with_for_update={"key_share": True})
+    active = [status for status in RunStatus if status.active]
+    other = await session.scalar(
+        select(Run.id)
+        .where(Run.suite_id == suite_id, Run.kind == JobKind.generate, Run.status.in_(active))
+        .limit(1)
+    )
+    if other:
+        message = f"Agents already work on {suite.name} in run #{other}. Finish or stop that run first."
+        raise AppError(409, "already_running", message)
 
 
 async def step_started(session: AsyncSession, step_id: UUID) -> None:
@@ -153,6 +168,8 @@ async def rerun(
     if run.pipeline_id is None or planned != await _pipeline(session, run.pipeline_id):
         message = "The pipeline was changed after this run had started. Start a new run."
         raise AppError(409, "pipeline_changed", message)
+    if not run.status.active and run.suite_id:
+        await _check_no_other(session, run.suite_id)
     if group[-1].status == S.failed:
         feedback, fresh = feedback or group[-1].feedback, fresh or group[-1].fresh
     for step in group:

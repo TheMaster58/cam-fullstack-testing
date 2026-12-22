@@ -411,6 +411,9 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 | Test code (read-only, via GitLab) | `GET /products/{id}/tree?ref=`, `GET /products/{id}/file?path=&ref=` |
 | Suites | CRUD `/suites`, `POST /suites/{id}/generate {environment_id, instructions}`, `POST /suites/{id}/runs {environment_id, ref?}` |
 | Dashboard | `GET /dashboard`, `GET /dashboard/reviews` (steps that wait for a review, those of your own runs first) |
+| Trends | `GET /trends?product_id=&environment_id=&days=` (pass rate per day, flaky and slowest scenarios) |
+| Notifications | `GET /notifications`, `POST /notifications/read {up_to}` |
+| Audit log | `GET /audit-log?before=&limit=` (admin) |
 | Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/steps`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/results/{result_id}/history`, `GET /runs/{id}/artifacts/{path}`, `GET /runs/{id}/report` |
 | Review | `GET /steps/{id}` (output, diff, discussions), `POST /steps/{id}/comment`, `POST /steps/{id}/merge {head_sha}`, `POST /steps/{id}/request-changes {feedback, include_mr_comments}`, `POST /steps/{id}/edit {path, content, base_sha}`, `POST /steps/{id}/reject`, `POST /steps/{id}/rerun {feedback, fresh}`, `POST /steps/{id}/rebase` |
 | Webhooks | `POST /webhooks/gitlab` (verified with the webhook secret, no session) |
@@ -426,13 +429,17 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 5. **Generate run view:** a pipeline stepper (planner → writer → reviewer) with each step's status and MR badge. Opening a step shows the agent output, event timeline, diff, comments and the review actions from §7, plus an *Open in GitLab* link.
 6. **Execute run view:** environment and commit SHA, live progress, results grouped by feature, failure details, attachments, scenario history.
 7. **Agent configuration pages:** agents, prompts, skills, scripts, MCP servers, secrets and pipelines (with a *requires approval* toggle per step).
+8. **Trends:** pass rate per day, flaky and slowest scenarios, by product and environment.
+9. **Audit log** (admin): who changed configuration, secrets (names only) and roles.
+
+Every page has the **notifications** in its header: your runs that wait for a review, failed or are completed.
 
 ---
 
 ## 15. Configuration (env)
 `DATABASE_URL`, `REDIS_URL`, `CAM_SECRET_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_OAUTH_CALLBACK_URL`, `ALLOWED_GITHUB_ORG`, `ADMIN_GITHUB_LOGINS`,
 `GITLAB_URL`, `GITLAB_PROJECT` (path or id), `GITLAB_TOKEN`, `GITLAB_WEBHOOK_SECRET`, `GITLAB_DEFAULT_BRANCH=main`, `GITLAB_CA_BUNDLE` (optional), `GITLAB_WEBHOOK_URL` (empty: only polling), `GITLAB_POLL_INTERVAL_S=60`, `GIT_BOT_NAME`, `GIT_BOT_EMAIL`,
-`GENERATE_CONCURRENCY`, `EXECUTE_CONCURRENCY`, `EXECUTE_TIMEOUT_S`, `DATA_DIR` (local copies, each process has its own), `ARTIFACTS_DIR` (reports, shared by API and workers), `NODE_MODULES_DIR`, `ARTIFACT_RETENTION_DAYS`, `INTERNAL_API_URL`, `FRONTEND_ORIGIN`.
+`GENERATE_CONCURRENCY`, `EXECUTE_CONCURRENCY`, `EXECUTE_TIMEOUT_S`, `DATA_DIR` (local copies, each process has its own), `ARTIFACTS_DIR` (reports, shared by API and workers), `NODE_MODULES_DIR`, `ARTIFACT_RETENTION_DAYS=30`, `MAX_ACTIVE_RUNS_PER_USER=10`, `MAX_ACTIVE_RUNS=50`, `LOG_FORMAT` (`text` or `json`), `INTERNAL_API_URL`, `FRONTEND_ORIGIN`.
 
 ---
 

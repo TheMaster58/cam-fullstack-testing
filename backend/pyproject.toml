@@ -41,9 +41,10 @@ markers = [
     "browser: runs real Playwright tests",
     "gitlab: needs the local GitLab (opt-in: -m gitlab)",
     "image: needs the worker's Docker image (opt-in: -m image)",
+    "containers: restarts the containers of a second copy of the app (opt-in: -m containers)",
     "live: makes real Copilot calls (opt-in: -m live)",
 ]
-addopts = "-m 'not live and not gitlab and not image'"
+addopts = "-m 'not live and not gitlab and not image and not containers'"
 
 [tool.ruff]
 line-length = 110

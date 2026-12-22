@@ -6,7 +6,7 @@ import hmac
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
 
@@ -125,6 +125,10 @@ class GitHost(Protocol):
         ...
 
     async def delete_branch(self, name: str) -> None: ...
+
+    async def token_expires(self) -> date | None:
+        """The last day of our access token. None: never."""
+        ...
 
     def verify_webhook(self, headers: Mapping[str, str], body: bytes) -> WebhookEvent | None:
         """None if the event is not about a merge request of our project. AppError 401 if it is forged."""

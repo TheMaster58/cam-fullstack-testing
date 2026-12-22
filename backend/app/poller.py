@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from datetime import date
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -16,6 +18,8 @@ from app.reviews import sync
 
 logger = logging.getLogger(__name__)
 _PROBLEM = "gitlab:problem"
+_EXPIRES = "gitlab:token-expires"
+_TOKEN_CHECK_S = 3600
 _MAX_WAIT_S = 900
 
 
@@ -26,8 +30,12 @@ async def serve(
     if host is None:
         return
     wait = interval_s
+    next_token_check = 0.0
     while not stop.is_set():
         try:
+            if time.monotonic() >= next_token_check:
+                await _check_token(redis, host)
+                next_token_check = time.monotonic() + _TOKEN_CHECK_S
             problem = await check(db, host)
             wait = interval_s
         except GitHostError as exc:
@@ -64,6 +72,32 @@ async def check(db: Database, host: GitHost) -> str | None:
             problem = f"GitLab no longer shows us the merge request !{iid} of run #{run_id}"
             logger.warning(problem)
     return problem
+
+
+async def _check_token(redis: Redis, host: GitHost) -> None:
+    """Stores when it expires, for the health check. Raises if GitLab does not accept it any more."""
+    try:
+        expires = await host.token_expires()
+    except GitHostError as exc:
+        if exc.status != 404:
+            raise
+        expires = None  # an old GitLab, which does not tell
+    try:
+        if expires:
+            await redis.set(_EXPIRES, expires.isoformat(), ex=2 * 24 * 3600)
+        else:
+            await redis.delete(_EXPIRES)
+    except (RedisError, OSError):
+        logger.warning("Redis cannot be reached")
+
+
+async def token_expires(redis: Redis) -> date | None:
+    """For the health check of the API, which is another process."""
+    try:
+        found = await redis.get(_EXPIRES)
+    except (RedisError, OSError):
+        return None
+    return date.fromisoformat(str(found)) if found else None
 
 
 async def last_problem(redis: Redis) -> str | None:

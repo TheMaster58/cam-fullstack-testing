@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app import discovery, mcp_wrapper
+from app.audit import record
 from app.auth.deps import Admin, CurrentUser, Db
 from app.credentials import find_credentials
 from app.errors import AppError
@@ -124,6 +125,7 @@ async def create_mcp_server(body: McpServerIn, request: Request, admin: Admin, d
     row = McpServer()
     await _fill(row, body, request, db)
     async with saving(db, f"MCP server '{body.name}'"):
+        record(db, admin, "created", "MCP server", body.name)
         db.add(row)
     return await _one(db, admin, row.id)
 
@@ -141,6 +143,7 @@ async def update_mcp_server(
     row = await find_version(db, McpServer, server_id, "MCP server", version)
     async with saving(db, f"MCP server '{body.name}'"):
         await _fill(row, body, request, db)
+        record(db, admin, "changed", "MCP server", body.name)
     return await _one(db, admin, server_id)
 
 
@@ -155,6 +158,7 @@ async def delete_mcp_server(server_id: UUID, admin: Admin, db: Db) -> None:
         .distinct()
     )
     users = [f"the agent {name}" for name in agents]
+    record(db, admin, "deleted", "MCP server", row.name)
     await delete_unused(db, McpServer, server_id, f"MCP server '{row.name}'", users)
 
 

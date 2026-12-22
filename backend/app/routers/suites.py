@@ -11,11 +11,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import orchestrator
+from app.audit import record
 from app.auth.deps import CurrentUser, Db, Qa
 from app.environments import resolve_services
 from app.errors import AppError
 from app.execute import check_allowed
 from app.jobs import enqueue
+from app.limits import check_limits
 from app.models import Environment, JobKind, Product, Run, SuiteKind, TestSuite
 from app.routers.common import In, Name, Out, add_unique, find, in_use
 from app.routers.runs import RunOut, load_runs
@@ -78,6 +80,7 @@ async def create_suite(body: SuiteIn, user: Qa, db: Db) -> SuiteOut:
     await find(db, Product, body.product_id, "Product")
     await _check_references(db, body)
     row = TestSuite(**body.model_dump(), created_by=user.id)
+    record(db, user, "created", "suite", body.name)
     await add_unique(db, row, f"Suite '{body.name}'")
     return SuiteOut.model_validate(row)
 
@@ -100,6 +103,7 @@ async def update_suite(suite_id: UUID, body: SuiteUpdate, user: Qa, db: Db) -> S
     await _check_references(db, body)
     for name, value in body.model_dump().items():
         setattr(row, name, value)
+    record(db, user, "changed", "suite", body.name)
     await add_unique(db, row, f"Suite '{body.name}'")
     return SuiteOut.model_validate(row)
 
@@ -110,6 +114,7 @@ async def delete_suite(suite_id: UUID, user: Qa, db: Db) -> None:
     if count := await db.scalar(select(func.count()).where(Run.suite_id == suite_id)):
         raise in_use(f"Suite '{row.name}'", [f"{count} runs"])
     await db.delete(row)
+    record(db, user, "deleted", "suite", row.name)
     try:
         await db.commit()
     except IntegrityError:  # a run was started just now
@@ -123,14 +128,17 @@ async def start_run(suite_id: UUID, body: RunIn, request: Request, user: Qa, db:
     environment = await _environment(db, suite, body.environment_id)
     check_allowed(suite, environment)
     await resolve_services(db, suite.product_id, environment.id)
-    ref = body.ref or request.app.state.settings.gitlab_default_branch
+    settings = request.app.state.settings
+    ref = body.ref or settings.gitlab_default_branch
     repo = await request.app.state.repo.newest()
+    commit_sha = await repo.resolve(ref)
+    await check_limits(db, user, settings)
     run = Run(
         kind=JobKind.execute,
         suite_id=suite.id,
         environment_id=environment.id,
         ref=ref,
-        commit_sha=await repo.resolve(ref),
+        commit_sha=commit_sha,
         triggered_by=user.id,
     )
     db.add(run)
@@ -142,10 +150,11 @@ async def start_run(suite_id: UUID, body: RunIn, request: Request, user: Qa, db:
 
 
 @router.post("/{suite_id}/generate", status_code=201)
-async def generate(suite_id: UUID, body: GenerateIn, user: Qa, db: Db) -> RunOut:
+async def generate(suite_id: UUID, body: GenerateIn, request: Request, user: Qa, db: Db) -> RunOut:
     """Lets the agents of the suite's pipeline write tests. People review the result of each step."""
     suite = await find(db, TestSuite, suite_id, "Suite")
     environment = await _environment(db, suite, body.environment_id)
+    await check_limits(db, user, request.app.state.settings)
     run = await orchestrator.start_generate(db, suite, environment, user, body.instructions)
     await db.commit()
     [out] = await load_runs(db, Run.id == run.id)

@@ -165,6 +165,7 @@ async def test_gitlab_down_and_back(
 
 
 async def test_one_deleted_merge_request_does_not_stop_the_others(studio: Studio, step: Any) -> None:
+    await studio.another_suite()
     other = await studio.review({"products/orders/b.md": "b\n"})
     await studio.host.merge(other.mr_iid, "M", other.head_sha)
     del studio.host.entries[step.mr_iid]

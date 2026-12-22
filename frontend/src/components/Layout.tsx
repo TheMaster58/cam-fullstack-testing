@@ -15,7 +15,9 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconBook,
+  IconChartLine,
   IconCode,
+  IconHistory,
   IconHome,
   IconKey,
   IconLogout,
@@ -33,11 +35,13 @@ import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { api, type Role, type User } from "../api/client";
 import { forgetUser, includesRole, useMe } from "../auth";
 import { ErrorMessage } from "./ErrorMessage";
+import { Notifications } from "./Notifications";
 
 const PAGES: { path: string; label: string; icon: typeof IconHome; role: Role }[] = [
   { path: "/", label: "Home", icon: IconHome, role: "viewer" },
   { path: "/products", label: "Products", icon: IconPackage, role: "viewer" },
   { path: "/runs", label: "Runs", icon: IconPlayerPlay, role: "viewer" },
+  { path: "/trends", label: "Trends", icon: IconChartLine, role: "viewer" },
   { path: "/environments", label: "Environments", icon: IconServer, role: "viewer" },
   { path: "/pipelines", label: "Pipelines", icon: IconTimeline, role: "viewer" },
   { path: "/agents", label: "Agents", icon: IconRobot, role: "viewer" },
@@ -47,6 +51,7 @@ const PAGES: { path: string; label: string; icon: typeof IconHome; role: Role }[
   { path: "/mcp-servers", label: "MCP servers", icon: IconPlug, role: "viewer" },
   { path: "/secrets", label: "Secrets", icon: IconKey, role: "admin" },
   { path: "/users", label: "Users", icon: IconUsers, role: "admin" },
+  { path: "/audit-log", label: "Audit log", icon: IconHistory, role: "admin" },
 ];
 
 /** Around every page except the login page. */
@@ -95,7 +100,10 @@ export function Layout() {
               CAM Fullstack Testing
             </Title>
           </Group>
-          <UserMenu user={me} />
+          <Group gap="xs" wrap="nowrap">
+            <Notifications />
+            <UserMenu user={me} />
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs" style={{ overflowY: "auto" }}>

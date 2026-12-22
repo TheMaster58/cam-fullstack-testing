@@ -10,13 +10,20 @@ AI agents write Playwright tests in BDD format, QA engineers review each agent's
 
 ## Run it
 
-With Docker (needs [`backend/.env`](backend/.env.example)):
+With Docker (needs [`.env`](.env.example) and [`backend/.env`](backend/.env.example)):
 
 ```
 docker compose up --build        # http://localhost:8088
 ```
 
 After a login GitHub sends the browser to port 8000, so stop a backend that you started by hand on that port.
+
+If your database is older than the passwords in `.env`, set the new one once:
+
+```
+docker compose up -d postgres
+echo "ALTER USER postgres PASSWORD :'new'" | docker compose exec -T postgres sh -c 'psql -U postgres -v new="$POSTGRES_PASSWORD"'
+```
 
 For development, start [backend](backend/README.md) and [frontend](frontend/README.md) by hand; both reload when a file changes.
 

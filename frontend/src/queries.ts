@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, call, type RunStatus, type Step } from "./api/client";
 import { isActive } from "./runs";
 
@@ -46,6 +46,39 @@ export const reviewsQuery = queryOptions({
   queryKey: ["runs", "reviews"],
   queryFn: () => call(api.GET("/api/dashboard/reviews")),
   refetchInterval: 30_000,
+});
+
+export const notificationsQuery = queryOptions({
+  queryKey: ["notifications"],
+  queryFn: () => call(api.GET("/api/notifications")),
+  refetchInterval: 30_000,
+});
+
+/** It fails if the app itself is ill, which other requests then show anyway. */
+export const healthQuery = queryOptions({
+  queryKey: ["health"],
+  queryFn: () => call(api.GET("/api/health")),
+  refetchInterval: 300_000,
+});
+
+export type TrendFilter = { product_id?: string; environment_id?: string; days: number };
+
+export const trendsQuery = (filter: TrendFilter) =>
+  queryOptions({
+    queryKey: ["runs", "trends", filter],
+    queryFn: () => call(api.GET("/api/trends", { params: { query: filter } })),
+    placeholderData: keepPreviousData,
+  });
+
+const CHANGES = 100;
+
+/** Admins only. */
+export const auditQuery = infiniteQueryOptions({
+  queryKey: ["audit-log"],
+  queryFn: ({ pageParam }) =>
+    call(api.GET("/api/audit-log", { params: { query: { before: pageParam, limit: CHANGES } } })),
+  initialPageParam: undefined as number | undefined,
+  getNextPageParam: (page) => (page.length === CHANGES ? page.at(-1)?.id : undefined),
 });
 
 export type RunFilter = { product_id?: string; status?: RunStatus[] };

@@ -1,0 +1,14 @@
+# Changes docker-compose.yml for test_restarts.py: own settings, and agents that are scripted.
+services:
+  api: &ours
+    env_file: !override ["${CFT_TEST_ENV_FILE}"]
+    extra_hosts: ["gitlab:host-gateway"] # the local GitLab, without sharing a network with the real app
+
+  worker-tests:
+    <<: *ours
+
+  worker-agents:
+    <<: *ours
+    entrypoint: ["python", "/check/scripted_agents.py"]
+    environment: { PYTHONPATH: /app }
+    volumes: ["./backend/tests/operation/scripted_agents.py:/check/scripted_agents.py:ro"]

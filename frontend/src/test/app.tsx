@@ -19,6 +19,12 @@ export const error = (status: number, code: string, message: string): Reply => (
 });
 export const signedOut = error(401, "not_signed_in", "Sign in first");
 
+/** What the frame around every page asks for. Tests can give their own answers. */
+const QUIET: FakeApi = {
+  "GET /api/notifications": { body: { unread: 0, items: [] } },
+  "GET /api/health": { body: { gitlab: "ok", gitlab_problem: null } },
+};
+
 /** Shows the real app at `path`. The keys of `api` look like "GET /api/me". Returns the calls it received. */
 export function renderApp(path: string, api: FakeApi) {
   const calls: { call: string; body: unknown; version?: string }[] = [];
@@ -28,6 +34,8 @@ export function renderApp(path: string, api: FakeApi) {
     const text = await request.text();
     const body: unknown = text ? JSON.parse(text) : undefined;
     const version = request.headers.get("If-Match");
+    const quiet = api[call] ? undefined : QUIET[call];
+    if (quiet) return Response.json((quiet as Reply).body);
     calls.push({ call, body, ...(version && { version }) });
     const entry = api[call];
     if (!entry) throw new Error(`The test has no answer for ${call}`);

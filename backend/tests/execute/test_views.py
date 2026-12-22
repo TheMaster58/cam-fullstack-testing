@@ -3,6 +3,8 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
+
 from app.models import ResultStatus, Run, RunStatus, TestResult
 from tests.execute.conftest import World
 
@@ -64,7 +66,8 @@ async def test_dashboard(world: World) -> None:
     assert [r["status"] for r in wrong] == ["error", "failed", "failed"]
 
 
-async def test_history_of_a_scenario(world: World) -> None:
+async def test_history_of_a_scenario(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(world.app.state.settings, "max_active_runs_per_user", 30)
     suite = await world.suite()
     uat = await world.environment("uat")
     await world.settings({"base_url": "http://localhost:9"}, environment=uat)

@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import orchestrator
+from app import logs, orchestrator
 from app.agent_workspace import briefing, prepare
 from app.auth.crypto import TokenCipher
 from app.config import Settings
@@ -120,7 +120,8 @@ class Generator:
         folder = self._runs / ctx.job.id.hex[:12]
         await asyncio.to_thread(folder.mkdir, parents=True)
         try:
-            await self._run(ctx, plan, folder)
+            with logs.about(step=plan.about.position):
+                await self._run(ctx, plan, folder)
         finally:
             await asyncio.to_thread(shutil.rmtree, folder, ignore_errors=True)
 

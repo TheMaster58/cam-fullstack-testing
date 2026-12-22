@@ -12,6 +12,7 @@ import { SkillPage, Skills } from "./pages/configuration/Skills";
 import { ScriptPage, Scripts } from "./pages/configuration/Scripts";
 import { McpServerPage, McpServers } from "./pages/configuration/McpServers";
 import { PipelinePage, Pipelines } from "./pages/configuration/Pipelines";
+import { AuditLog } from "./pages/AuditLog";
 import { Environments } from "./pages/Environments";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
@@ -21,6 +22,7 @@ import { Products } from "./pages/Products";
 import { Run } from "./pages/Run";
 import { Runs } from "./pages/Runs";
 import { Secrets } from "./pages/Secrets";
+import { Trends } from "./pages/Trends";
 import { Users } from "./pages/Users";
 
 export const routes: RouteObject[] = [
@@ -33,6 +35,7 @@ export const routes: RouteObject[] = [
       { path: "/products/:id/:tab?", element: <Product /> },
       { path: "/runs", element: <Runs /> },
       { path: "/runs/:id", element: <Run /> },
+      { path: "/trends", element: <Trends /> },
       { path: "/environments", element: <Environments /> },
       { path: "/agents", element: <Agents /> },
       { path: "/agents/:id", element: <AgentPage /> },
@@ -59,6 +62,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireRole role="admin">
             <Users />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "/audit-log",
+        element: (
+          <RequireRole role="admin">
+            <AuditLog />
           </RequireRole>
         ),
       },

@@ -6,7 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -193,6 +193,11 @@ class GitLabHost:
                 if exc.code != _INVALID or time.monotonic() > until:
                     raise
             await asyncio.sleep(0.5)
+
+    async def token_expires(self) -> date | None:
+        host = self.api_url.split("/projects/")[0]
+        found = (await self._call("GET", f"{host}/personal_access_tokens/self")).get("expires_at")
+        return date.fromisoformat(found) if found else None
 
     def verify_webhook(self, headers: Mapping[str, str], body: bytes) -> WebhookEvent | None:
         return read_webhook(headers, body, secret=self._webhook_secret, project=self._project)

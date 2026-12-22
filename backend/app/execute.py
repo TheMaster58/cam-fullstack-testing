@@ -196,6 +196,7 @@ class _Progress:
         self._db, self._run_id, self._redact = db, run_id, redact
         self._waiting: list[tuple[str, dict[str, Any]]] = []
         self._lines = self._tests = 0
+        self._writing = asyncio.Lock()
         self.log: list[str] = []
 
     async def __aenter__(self) -> _Progress:
@@ -236,8 +237,10 @@ class _Progress:
             await asyncio.shield(self._flush())
 
     async def _flush(self) -> None:
-        waiting, self._waiting = self._waiting, []
-        if waiting:
-            async with self._db.begin() as session:
-                for type, payload in waiting:
-                    await append_event(session, self._run_id, type, payload)
+        """One after the other, so that the last one waits for a write that has already begun."""
+        async with self._writing:
+            waiting, self._waiting = self._waiting, []
+            if waiting:
+                async with self._db.begin() as session:
+                    for type, payload in waiting:
+                        await append_event(session, self._run_id, type, payload)

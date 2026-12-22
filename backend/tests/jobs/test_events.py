@@ -114,3 +114,12 @@ async def test_cancel_needs_the_qa_role(user: AddUser, add_job: AddJob, role: Ro
     job = await add_job()
     client = await user(role)
     assert (await client.post(f"/api/runs/{job.run_id}/cancel")).status_code == status
+
+
+async def test_live_events_do_not_need_redis() -> None:
+    """An agent must not fail because nobody can watch it."""
+    from redis.asyncio import Redis
+
+    from app.events import publish_live
+
+    await publish_live(Redis.from_url("redis://localhost:1/0"), 1, "message.delta", {"text": "Hi"})

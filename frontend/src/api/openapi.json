@@ -2457,6 +2457,208 @@
         }
       }
     },
+    "/api/trends": {
+      "get": {
+        "tags": [
+          "trends"
+        ],
+        "summary": "Get Trends",
+        "description": "How tests did in the last days, today included. Runs that were stopped or broken do not count.",
+        "operationId": "get_trends_api_trends_get",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "environment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Environment Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get Notifications",
+        "description": "What happened to the runs you have started, in the last 30 days.",
+        "operationId": "get_notifications_api_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Read Notifications",
+        "operationId": "read_notifications_api_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit-log": {
+      "get": {
+        "tags": [
+          "audit-log"
+        ],
+        "summary": "Get Audit Log",
+        "description": "Changes to the configuration, secrets and roles, the newest first. `before`: the last id you have.",
+        "operationId": "get_audit_log_api_audit_log_get",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditOut"
+                  },
+                  "title": "Response Get Audit Log Api Audit Log Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/agents": {
       "get": {
         "tags": [
@@ -4303,6 +4505,50 @@
         ],
         "title": "AttachmentOut"
       },
+      "AuditOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "user",
+          "action",
+          "kind",
+          "name",
+          "details"
+        ],
+        "title": "AuditOut"
+      },
       "AuthType": {
         "type": "string",
         "enum": [
@@ -4508,6 +4754,35 @@
           "input_schema"
         ],
         "title": "CustomToolOut"
+      },
+      "DayOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "runs",
+          "passed",
+          "failed"
+        ],
+        "title": "DayOut"
       },
       "DiscoveryOut": {
         "properties": {
@@ -4841,6 +5116,7 @@
             "type": "string",
             "enum": [
               "ok",
+              "warning",
               "error"
             ],
             "title": "Gitlab"
@@ -4855,6 +5131,18 @@
               }
             ],
             "title": "Gitlab Problem"
+          },
+          "gitlab_token_expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Token Expires"
           }
         },
         "type": "object",
@@ -4864,7 +5152,8 @@
           "redis",
           "migrations",
           "gitlab",
-          "gitlab_problem"
+          "gitlab_problem",
+          "gitlab_token_expires"
         ],
         "title": "Health"
       },
@@ -5271,6 +5560,89 @@
           "slug"
         ],
         "title": "NamedRef"
+      },
+      "NotificationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "review",
+              "failed",
+              "completed"
+            ],
+            "title": "Kind"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunOut"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "unread": {
+            "type": "boolean",
+            "title": "Unread"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "run",
+          "agent",
+          "position",
+          "created_at",
+          "unread"
+        ],
+        "title": "NotificationOut"
+      },
+      "NotificationsOut": {
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "title": "Unread"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread",
+          "items"
+        ],
+        "title": "NotificationsOut"
       },
       "OrderIn": {
         "properties": {
@@ -5780,6 +6152,22 @@
         ],
         "title": "PromptVersionOut"
       },
+      "ReadIn": {
+        "properties": {
+          "up_to": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Up To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "up_to"
+        ],
+        "title": "ReadIn"
+      },
       "RerunIn": {
         "properties": {
           "feedback": {
@@ -6156,6 +6544,53 @@
           "cancelled"
         ],
         "title": "RunStatus"
+      },
+      "ScenarioOut": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "feature_path": {
+            "type": "string",
+            "title": "Feature Path"
+          },
+          "scenario_name": {
+            "type": "string",
+            "title": "Scenario Name"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "flaky": {
+            "type": "integer",
+            "title": "Flaky"
+          },
+          "average_ms": {
+            "type": "integer",
+            "title": "Average Ms"
+          },
+          "last_run_id": {
+            "type": "integer",
+            "title": "Last Run Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "project",
+          "feature_path",
+          "scenario_name",
+          "runs",
+          "flaky",
+          "average_ms",
+          "last_run_id"
+        ],
+        "title": "ScenarioOut"
       },
       "ScriptIn": {
         "properties": {
@@ -7361,6 +7796,38 @@
           "files"
         ],
         "title": "TreeOut"
+      },
+      "TrendsOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "flaky": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioOut"
+            },
+            "type": "array",
+            "title": "Flaky"
+          },
+          "slowest": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioOut"
+            },
+            "type": "array",
+            "title": "Slowest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "flaky",
+          "slowest"
+        ],
+        "title": "TrendsOut"
       },
       "UserOut": {
         "properties": {

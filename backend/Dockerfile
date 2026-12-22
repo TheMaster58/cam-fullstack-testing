@@ -2,7 +2,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.9-python3.12-bookworm-slim AS api-deps
 RUN apt-get update -qq && apt-get install -qqy --no-install-recommends git ca-certificates
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_HTTP_TIMEOUT=180
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache

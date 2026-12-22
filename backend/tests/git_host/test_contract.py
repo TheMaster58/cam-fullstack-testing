@@ -153,3 +153,8 @@ async def test_the_diff_stays_after_a_merge(remote: Remote) -> None:
     await remote.host.merge(mr.iid, "M", sha)
     assert [d.path for d in before] == ["kept.txt"]
     assert await remote.host.mr_diff(mr.iid) == before
+
+
+async def test_when_the_token_expires(remote: Remote) -> None:
+    expires = await remote.host.token_expires()
+    assert expires is None or expires.year > 2000

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from app.git_host.base import (
@@ -43,6 +43,7 @@ class FakeGitHost:
     def __init__(self, folder: Path, webhook_secret: str) -> None:
         self.remote = Remote(str(folder))
         self.entries: dict[int, _Entry] = {}
+        self.expires: date | None = None
         self._secret = webhook_secret
         self._git = Git(folder)
 
@@ -52,6 +53,9 @@ class FakeGitHost:
         host = cls(folder, webhook_secret)
         await host._git.ok("init", "--quiet", "--bare", ".")
         return host
+
+    async def token_expires(self) -> date | None:
+        return self.expires
 
     async def open_mr(
         self, source_branch: str, target_branch: str, title: str, description: str, labels: Sequence[str]
