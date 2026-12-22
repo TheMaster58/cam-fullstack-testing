@@ -100,6 +100,11 @@ class GitLabHost:
                 return _to_mr(data)
             await asyncio.sleep(0.5)
 
+    async def find_mr(self, source_branch: str) -> MR | None:
+        query = f"state=opened&source_branch={quote(source_branch, safe='')}"
+        found = await self._call("GET", f"/merge_requests?{query}")
+        return await self.get_mr(found[0]["iid"]) if found else None
+
     async def mr_diff(self, iid: int) -> list[FileDiff]:
         return [_to_diff(entry) for entry in await self._list(f"/merge_requests/{iid}/diffs")]
 

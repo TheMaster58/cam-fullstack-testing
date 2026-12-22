@@ -183,6 +183,7 @@ cam-fullstack-testing-artifacts/
 
 **Rules that CAM Fullstack Testing enforces before pushing a step**
 - An agent may change only `products/<its product>/**` (test code and `test-data/`) and its own folder `products/<slug>/runs/<run>/<NN-step>/`. Anything else (`common/`, other products, `package.json`) makes the step fail with a clear error, and the agent is told why in the re-run feedback.
+- If a rule is broken, changes outside of these folders are undone and the agent gets one attempt to correct the rest. Then the step fails.
 - `npx bddgen` must succeed on the result (Gherkin and step wiring are valid) before the MR is opened.
 - No secrets: the diff is scanned for known secret values and token-like patterns. If any are found, the step fails.
 
@@ -205,6 +206,9 @@ stateDiagram-v2
     queued --> running: worker picks step N
     running --> in_review: changes pushed + MR opened
     running --> step_failed: agent error / rule violation / bddgen fails
+    queued --> cancelled
+    running --> cancelled
+    in_review --> cancelled: the MR is closed
     step_failed --> queued: user re-runs (optional feedback)
     in_review --> queued: "Request changes" (feedback) → re-run step N, same MR
     in_review --> merged: MR merged (CAM Fullstack Testing or GitLab UI)
@@ -212,6 +216,7 @@ stateDiagram-v2
     merged --> completed: last step
     in_review --> rejected: MR closed / "Reject"
     rejected --> [*]
+    cancelled --> [*]
     completed --> [*]
 ```
 

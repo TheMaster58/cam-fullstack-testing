@@ -48,6 +48,16 @@ async def test_only_what_the_reviewer_saw_is_merged(remote: Remote) -> None:
     assert (await remote.host.merge(mr.iid, "M", newer)).state == MRState.merged
 
 
+async def test_find_the_open_one_of_a_branch(remote: Remote) -> None:
+    branch, _ = await remote.push({"a.txt": "1\n"})
+    assert await remote.host.find_mr(branch) is None
+    mr = await remote.host.open_mr(branch, remote.target, "A", "", [])
+    found = await remote.host.find_mr(branch)
+    assert found and found.iid == mr.iid
+    await remote.host.close(mr.iid)
+    assert await remote.host.find_mr(branch) is None
+
+
 async def test_drafts_cannot_be_merged(remote: Remote) -> None:
     branch, sha = await remote.push({"a.txt": "1\n"})
     mr = await remote.host.open_mr(branch, remote.target, "A", "", [])

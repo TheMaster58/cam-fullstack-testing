@@ -15,6 +15,8 @@ const suite = {
   tag_expression: "@smoke",
   default_environment_id: "e1",
   destructive: false,
+  pipeline_id: "pl1",
+  spec: "Test the orders",
 };
 const none = { passed: 0, failed: 0, flaky: 0, skipped: 0, not_run: 0 };
 const run = {
@@ -99,7 +101,7 @@ test("suites: create one", async () => {
   await userEvent.selectOptions(dialog.getByLabelText(/^Default environment/), "e1");
   await userEvent.click(dialog.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("row", { name: /Smoke.*@smoke.*Quality/ })).toBeVisible();
-  const body = { ...suite, id: undefined };
+  const body = { ...suite, id: undefined, pipeline_id: null, spec: "" };
   expect(calls).toContainEqual({ call: "POST /api/suites", body });
 });
 
@@ -114,7 +116,12 @@ test("suites: edit one, and see why it is refused", async () => {
   await userEvent.click(dialog.getByRole("checkbox", { name: /Changes data/ }));
   await userEvent.click(dialog.getByRole("button", { name: "Save" }));
   expect(await dialog.findByRole("alert")).toHaveTextContent("not complete");
-  expect(calls.at(-1)?.body).toMatchObject({ destructive: true, kind: "api" });
+  expect(calls.at(-1)?.body).toMatchObject({
+    destructive: true,
+    kind: "api",
+    pipeline_id: "pl1", // what the form does not show is kept
+    spec: "Test the orders",
+  });
 });
 
 test("suites: start a run and follow it", async () => {

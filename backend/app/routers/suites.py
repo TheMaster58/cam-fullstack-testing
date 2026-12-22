@@ -3,11 +3,14 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
+import cam
 from fastapi import APIRouter, Request
 from pydantic import AfterValidator, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import orchestrator
 from app.auth.deps import CurrentUser, Db, Qa
 from app.environments import resolve_services
 from app.errors import AppError
@@ -32,6 +35,8 @@ class SuiteUpdate(In):
     tag_expression: Annotated[str, Field(max_length=500), AfterValidator(_tags)] = ""
     default_environment_id: UUID | None = None
     destructive: bool = False
+    pipeline_id: UUID | None = None  # the agents that write its tests
+    spec: Annotated[str, Field(max_length=50_000)] = ""  # what they should test
 
 
 class SuiteIn(SuiteUpdate):
@@ -46,6 +51,13 @@ class SuiteOut(Out):
     tag_expression: str
     default_environment_id: UUID | None
     destructive: bool
+    pipeline_id: UUID | None
+    spec: str
+
+
+class GenerateIn(In):
+    environment_id: UUID | None = None  # None: the suite's default
+    instructions: Annotated[str, Field(max_length=20_000)] = ""  # added to the suite's spec
 
 
 class RunIn(In):
@@ -64,11 +76,17 @@ async def list_suites(user: CurrentUser, db: Db, product_id: UUID | None = None)
 @router.post("", status_code=201)
 async def create_suite(body: SuiteIn, user: Qa, db: Db) -> SuiteOut:
     await find(db, Product, body.product_id, "Product")
-    if body.default_environment_id:
-        await find(db, Environment, body.default_environment_id, "Environment")
+    await _check_references(db, body)
     row = TestSuite(**body.model_dump(), created_by=user.id)
     await add_unique(db, row, f"Suite '{body.name}'")
     return SuiteOut.model_validate(row)
+
+
+async def _check_references(db: AsyncSession, body: SuiteUpdate) -> None:
+    if body.default_environment_id:
+        await find(db, Environment, body.default_environment_id, "Environment")
+    if body.pipeline_id:
+        await find(db, cam.models.Pipeline, body.pipeline_id, "Pipeline")
 
 
 @router.get("/{suite_id}")
@@ -79,8 +97,7 @@ async def get_suite(suite_id: UUID, user: CurrentUser, db: Db) -> SuiteOut:
 @router.put("/{suite_id}")
 async def update_suite(suite_id: UUID, body: SuiteUpdate, user: Qa, db: Db) -> SuiteOut:
     row = await find(db, TestSuite, suite_id, "Suite")
-    if body.default_environment_id:
-        await find(db, Environment, body.default_environment_id, "Environment")
+    await _check_references(db, body)
     for name, value in body.model_dump().items():
         setattr(row, name, value)
     await add_unique(db, row, f"Suite '{body.name}'")
@@ -103,18 +120,15 @@ async def delete_suite(suite_id: UUID, user: Qa, db: Db) -> None:
 async def start_run(suite_id: UUID, body: RunIn, request: Request, user: Qa, db: Db) -> RunOut:
     """Runs the suite's tests from the branch or commit `ref`."""
     suite = await find(db, TestSuite, suite_id, "Suite")
-    environment_id = body.environment_id or suite.default_environment_id
-    if environment_id is None:
-        raise AppError(422, "no_environment", "Choose an environment: the suite has no default")
-    environment = await find(db, Environment, environment_id, "Environment")
+    environment = await _environment(db, suite, body.environment_id)
     check_allowed(suite, environment)
-    await resolve_services(db, suite.product_id, environment_id)
+    await resolve_services(db, suite.product_id, environment.id)
     ref = body.ref or request.app.state.settings.gitlab_default_branch
     repo = await request.app.state.repo.newest()
     run = Run(
         kind=JobKind.execute,
         suite_id=suite.id,
-        environment_id=environment_id,
+        environment_id=environment.id,
         ref=ref,
         commit_sha=await repo.resolve(ref),
         triggered_by=user.id,
@@ -125,3 +139,21 @@ async def start_run(suite_id: UUID, body: RunIn, request: Request, user: Qa, db:
     await db.commit()
     [out] = await load_runs(db, Run.id == run.id)
     return out
+
+
+@router.post("/{suite_id}/generate", status_code=201)
+async def generate(suite_id: UUID, body: GenerateIn, user: Qa, db: Db) -> RunOut:
+    """Lets the agents of the suite's pipeline write tests. People review the result of each step."""
+    suite = await find(db, TestSuite, suite_id, "Suite")
+    environment = await _environment(db, suite, body.environment_id)
+    run = await orchestrator.start_generate(db, suite, environment, user, body.instructions)
+    await db.commit()
+    [out] = await load_runs(db, Run.id == run.id)
+    return out
+
+
+async def _environment(db: AsyncSession, suite: TestSuite, chosen: UUID | None) -> Environment:
+    environment_id = chosen or suite.default_environment_id
+    if environment_id is None:
+        raise AppError(422, "no_environment", "Choose an environment: the suite has no default")
+    return await find(db, Environment, environment_id, "Environment")

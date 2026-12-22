@@ -142,6 +142,9 @@ function SuiteDialog({ productId, suite, environments, onClose }: SuiteProps) {
         tag_expression: text(fields, "tag_expression") ?? "",
         default_environment_id: text(fields, "default_environment_id"),
         destructive: fields.has("destructive"),
+        // Not in this form yet, but saving replaces the whole suite
+        pipeline_id: suite?.pipeline_id ?? null,
+        spec: suite?.spec ?? "",
       };
       if (suite) await api.PUT("/api/suites/{suite_id}", { params: { path: { suite_id: suite.id } }, body });
       else await api.POST("/api/suites", { body: { ...body, product_id: productId } });

@@ -166,6 +166,10 @@ class TestSuite(IdMixin, TimestampMixin, Base):
         ForeignKey("environments.id"), index=True
     )
     destructive: Mapped[bool] = mapped_column(server_default=text("false"))  # not in production
+    pipeline_id: Mapped[uuid.UUID | None] = mapped_column(  # the agents that write its tests
+        ForeignKey(cam.models.Pipeline.id), index=True
+    )
+    spec: Mapped[str] = mapped_column(Text, server_default="")  # what they should test
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
 
 
@@ -186,6 +190,7 @@ class RunStatus(StrEnum):
 
 
 class StepStatus(StrEnum):
+    waiting = "waiting"  # for the steps before it
     queued = "queued"
     running = "running"
     in_review = "in_review"
@@ -217,6 +222,9 @@ class Run(TimestampMixin, Base):
     pipeline_id: Mapped[uuid.UUID | None] = mapped_column(  # generate
         ForeignKey(cam.models.Pipeline.id, ondelete="SET NULL"), index=True
     )
+    input: Mapped[str | None] = mapped_column(Text)  # generate: what the agents were asked to do
+    current_position: Mapped[int | None] = mapped_column(Integer)  # generate
+    runs_path: Mapped[str | None] = mapped_column(Text)  # generate: its folder in the test repository
     ref: Mapped[str | None] = mapped_column(Text)  # what was asked for, such as a branch
     commit_sha: Mapped[str | None] = mapped_column(String(40))  # what it was at that time
     totals: Mapped[dict[str, int] | None] = mapped_column(JSONB)  # execute: ResultStatus -> number
@@ -256,8 +264,16 @@ class TestResult(IdMixin, Base):
     attachments: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
 
 
+class ReviewedVia(StrEnum):
+    app = "app"
+    gitlab = "gitlab"
+
+
 class RunStep(IdMixin, TimestampMixin, Base):
-    """One agent of a generate run."""
+    """One agent of a generate run.
+
+    Steps without approval share the job, the branch and the merge request of the next step with approval.
+    """
 
     __tablename__ = "run_steps"
     __table_args__ = (UniqueConstraint("run_id", "position"),)
@@ -265,11 +281,28 @@ class RunStep(IdMixin, TimestampMixin, Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(Integer)
     agent_name: Mapped[str] = mapped_column(Text)
+    step_name: Mapped[str] = mapped_column(Text, server_default="")
+    requires_approval: Mapped[bool] = mapped_column(server_default=text("true"))
     attempt: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     status: Mapped[StepStatus] = mapped_column(
         text_enum(StepStatus, "status"), server_default=StepStatus.queued.value
     )
     error: Mapped[str | None] = mapped_column(Text)
+    triggered_by: Mapped[uuid.UUID | None] = mapped_column(  # this attempt; Copilot runs as this user
+        ForeignKey("users.id"), index=True
+    )
+    feedback: Mapped[str | None] = mapped_column(Text)  # what this attempt should do better
+    fresh: Mapped[bool] = mapped_column(server_default=text("false"))  # this attempt starts from main
+    branch: Mapped[str | None] = mapped_column(Text, index=True)
+    mr_iid: Mapped[int | None] = mapped_column(Integer)
+    mr_url: Mapped[str | None] = mapped_column(Text)
+    head_sha: Mapped[str | None] = mapped_column(String(40))  # what the agent has pushed
+    merge_sha: Mapped[str | None] = mapped_column(String(40))
+    output_md: Mapped[str | None] = mapped_column(Text)
+    prompt_version_ids: Mapped[dict[str, str] | None] = mapped_column(JSONB)  # agent -> version
+    changed_files: Mapped[dict[str, str] | None] = mapped_column(JSONB)  # path -> added, modified, deleted
+    reviewed_by: Mapped[str | None] = mapped_column(Text)  # GitHub login, or GitLab name
+    reviewed_via: Mapped[ReviewedVia | None] = mapped_column(text_enum(ReviewedVia, "reviewed_via"))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

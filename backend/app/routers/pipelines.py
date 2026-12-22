@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.auth.deps import Admin, CurrentUser, Db
 from app.errors import AppError
-from app.models import Run, RunStatus
+from app.models import Run, RunStatus, TestSuite
 from app.routers.common import (
     In,
     Name,
@@ -102,7 +102,9 @@ async def delete_pipeline(pipeline_id: UUID, admin: Admin, db: Db) -> None:
     row = await find(db, Pipeline, pipeline_id, "Pipeline")
     await db.refresh(row, with_for_update=True)
     await _check_not_running(db, row)
-    await delete_unused(db, Pipeline, pipeline_id, f"Pipeline '{row.name}'", [])
+    suites = await db.scalars(select(TestSuite.name).where(TestSuite.pipeline_id == pipeline_id))
+    users = [f"suite '{name}'" for name in suites]
+    await delete_unused(db, Pipeline, pipeline_id, f"Pipeline '{row.name}'", users)
 
 
 async def _check_not_running(db: AsyncSession, row: cam.models.Pipeline) -> None:

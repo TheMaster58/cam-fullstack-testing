@@ -1463,6 +1463,60 @@
         }
       }
     },
+    "/api/suites/{suite_id}/generate": {
+      "post": {
+        "tags": [
+          "suites"
+        ],
+        "summary": "Generate",
+        "description": "Lets the agents of the suite's pipeline write tests. People review the result of each step.",
+        "operationId": "generate_api_suites__suite_id__generate_post",
+        "parameters": [
+          {
+            "name": "suite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suite Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs": {
       "get": {
         "tags": [
@@ -4081,6 +4135,31 @@
         ],
         "title": "FileOut"
       },
+      "GenerateIn": {
+        "properties": {
+          "environment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment Id"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Instructions",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GenerateIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5838,6 +5917,24 @@
             "title": "Destructive",
             "default": false
           },
+          "pipeline_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Id"
+          },
+          "spec": {
+            "type": "string",
+            "maxLength": 50000,
+            "title": "Spec",
+            "default": ""
+          },
           "product_id": {
             "type": "string",
             "format": "uuid",
@@ -5900,6 +5997,22 @@
           "destructive": {
             "type": "boolean",
             "title": "Destructive"
+          },
+          "pipeline_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Id"
+          },
+          "spec": {
+            "type": "string",
+            "title": "Spec"
           }
         },
         "type": "object",
@@ -5910,7 +6023,9 @@
           "kind",
           "tag_expression",
           "default_environment_id",
-          "destructive"
+          "destructive",
+          "pipeline_id",
+          "spec"
         ],
         "title": "SuiteOut"
       },
@@ -5966,6 +6081,24 @@
             "type": "boolean",
             "title": "Destructive",
             "default": false
+          },
+          "pipeline_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Id"
+          },
+          "spec": {
+            "type": "string",
+            "maxLength": 50000,
+            "title": "Spec",
+            "default": ""
           }
         },
         "additionalProperties": false,

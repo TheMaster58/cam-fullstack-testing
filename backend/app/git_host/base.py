@@ -93,6 +93,10 @@ class GitHost(Protocol):
 
     async def get_mr(self, iid: int) -> MR: ...
 
+    async def find_mr(self, source_branch: str) -> MR | None:
+        """The open one of this branch."""
+        ...
+
     async def mr_diff(self, iid: int) -> list[FileDiff]: ...
 
     async def mr_discussions(self, iid: int) -> list[Note]:

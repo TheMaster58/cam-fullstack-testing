@@ -27,6 +27,7 @@ from app.config import forget_secrets, get_settings
 from app.db import Database
 from app.errors import AppError
 from app.execute import Executor
+from app.generate import Generator
 from app.jobs import JobCancelled, JobContext, Work, claim
 from app.models import Job, JobKind, JobStatus, Run
 from app.runs import lock_run
@@ -227,16 +228,17 @@ async def main(kind: JobKind) -> None:
             httpx.AsyncClient(timeout=10) as http,
             httpx.AsyncClient(verify=settings.gitlab_verify(), timeout=30) as gitlab_http,
         ):
-            work: dict[JobKind, Work] = {}  # generate: Phase 14
+            host = settings.gitlab(gitlab_http)
             if kind == JobKind.execute:
-                executor = Executor(settings, db, redis, settings.gitlab(gitlab_http), http)
-                work[kind] = Work(executor.handle)
-            running = run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
-            if kind == JobKind.execute:
-                await running
+                work: dict[JobKind, Work] = {kind: Work(Executor(settings, db, redis, host, http).handle)}
+                await run_worker(db, redis, work, concurrency, stop, alive_file=alive_file)
             else:
-                async with running_cam(settings) as secrets:
-                    await asyncio.gather(running, discovery.serve(db, redis, secrets, stop))
+                async with running_cam(settings) as secrets, cam.Runtime(secrets=secrets) as runtime:
+                    work = {kind: Generator(settings, db, redis, host, http, runtime).work}
+                    await asyncio.gather(
+                        run_worker(db, redis, work, concurrency, stop, alive_file=alive_file),
+                        discovery.serve(db, redis, secrets, stop),
+                    )
     finally:
         await redis.aclose()
         await db.dispose()

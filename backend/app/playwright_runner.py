@@ -166,6 +166,36 @@ async def run_playwright(
         return _judge(done, copy.output, progress, timeout_s)
 
 
+async def check_gherkin(
+    workdir: Path,
+    folder: Path,
+    node_modules: Path,
+    *,
+    product: str,
+    environment: str,
+    services: Sequence[ResolvedService],
+    env: Mapping[str, str],
+    cancel: asyncio.Event,
+) -> str | None:
+    """Why Playwright could not start these tests, such as a step without code. None: all is well."""
+    async with _Copy(
+        workdir,
+        folder,
+        node_modules,
+        product=product,
+        environment=environment,
+        services=services,
+        env=env,
+        timeout_s=_BDDGEN_S,
+        cancel=cancel,
+        on_line=lambda _: None,
+    ) as copy:
+        done = await copy.node("playwright-bdd/dist/cli/index.js", limit_s=_BDDGEN_S)
+        if done.stopped or done.code != 0:
+            return _broken(done, _BDDGEN_S, "The tests could not be prepared").problem
+    return None
+
+
 _SIGN_IN = {
     "cft-sign-in.config.ts": """
 import { defineConfig } from "@playwright/test";

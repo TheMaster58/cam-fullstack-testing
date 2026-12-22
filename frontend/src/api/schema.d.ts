@@ -421,6 +421,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suites/{suite_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate
+         * @description Lets the agents of the suite's pipeline write tests. People review the result of each step.
+         */
+        post: operations["generate_api_suites__suite_id__generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -1170,6 +1190,16 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** GenerateIn */
+        GenerateIn: {
+            /** Environment Id */
+            environment_id?: string | null;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1807,6 +1837,13 @@ export interface components {
              * @default false
              */
             destructive: boolean;
+            /** Pipeline Id */
+            pipeline_id?: string | null;
+            /**
+             * Spec
+             * @default
+             */
+            spec: string;
             /**
              * Product Id
              * Format: uuid
@@ -1839,6 +1876,10 @@ export interface components {
             default_environment_id: string | null;
             /** Destructive */
             destructive: boolean;
+            /** Pipeline Id */
+            pipeline_id: string | null;
+            /** Spec */
+            spec: string;
         };
         /** SuiteRef */
         SuiteRef: {
@@ -1867,6 +1908,13 @@ export interface components {
              * @default false
              */
             destructive: boolean;
+            /** Pipeline Id */
+            pipeline_id?: string | null;
+            /**
+             * Spec
+             * @default
+             */
+            spec: string;
         };
         /** TestResult */
         TestResult: {
@@ -2935,6 +2983,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_suites__suite_id__generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateIn"];
             };
         };
         responses: {

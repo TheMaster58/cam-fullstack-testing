@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from app.auth.deps import CurrentUser, Db
-from app.models import ResultStatus, Run, RunStatus, TestSuite
+from app.models import JobKind, ResultStatus, Run, RunStatus, TestSuite
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -31,7 +31,10 @@ async def get_dashboard(user: CurrentUser, db: Db) -> list[CellOut]:
     rows = await db.execute(
         select(Run, TestSuite.product_id)
         .join(TestSuite, TestSuite.id == Run.suite_id)
-        .where(Run.status.in_([RunStatus.passed, RunStatus.failed, RunStatus.error]))
+        .where(
+            Run.kind == JobKind.execute,
+            Run.status.in_([RunStatus.passed, RunStatus.failed, RunStatus.error]),
+        )
         .ext(distinct_on(Run.suite_id, Run.environment_id))
         .order_by(Run.suite_id, Run.environment_id, Run.id.desc())
     )

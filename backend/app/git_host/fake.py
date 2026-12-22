@@ -86,6 +86,12 @@ class FakeGitHost:
             entry.mr = replace(entry.mr, sha=sha, has_conflicts=conflicts, problem=problem)
         return entry.mr
 
+    async def find_mr(self, source_branch: str) -> MR | None:
+        for iid, entry in self.entries.items():
+            if entry.mr.source_branch == source_branch and entry.mr.state == MRState.opened:
+                return await self.get_mr(iid)
+        return None
+
     async def mr_diff(self, iid: int) -> list[FileDiff]:
         mr = await self.get_mr(iid)
         spec = f"{mr.target_branch}...{mr.sha}"

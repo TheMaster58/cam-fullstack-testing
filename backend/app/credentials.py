@@ -1,4 +1,4 @@
-"""Finds passwords and tokens that somebody typed into the settings of an MCP server."""
+"""Finds passwords and tokens in the settings of an MCP server, and what looks like a token anywhere."""
 
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ from urllib.parse import parse_qsl, urlsplit
 _PLACEHOLDER = re.compile(r"\$\{secret:[^}]*\}")
 _FILLED_IN = "\ufffc"  # stands for a placeholder, whose own ':' would confuse the checks
 _NAME = re.compile(r"(password|passwd|secret|token|key|authorization|cookie|credentials?)$", re.IGNORECASE)
-_VALUE = re.compile(
+TOKEN = re.compile(
     r"\b(gh[opsur]_|github_pat_|glpat-|sk-|xox[abeprs]-)[\w-]{10,}"
     r"|\bAKIA[0-9A-Z]{16}\b"
-    r"|\beyJ[\w-]+\.[\w-]+\."  # JSON Web Token
-    r"|\b(Bearer|Basic)\s+\S{8,}"
+    r"|\beyJ[\w-]+\.[\w-]+\.[\w-]*"  # JSON Web Token
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
 )
+_VALUE = re.compile(TOKEN.pattern + r"|\b(Bearer|Basic)\s+\S{8,}")
 
 
 def find_credentials(

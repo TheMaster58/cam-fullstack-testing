@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import reviews
 from app.auth.deps import CurrentUser, Db, Qa
 from app.errors import AppError
 from app.events import stream, to_sse
@@ -29,7 +30,6 @@ from app.models import (
     User,
 )
 from app.routers.common import Out
-from app.runs import request_cancel
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 _KEEP_ALIVE_S = 15
@@ -245,9 +245,8 @@ class CancelOut(BaseModel):
 
 
 @router.post("/{run_id}/cancel", status_code=202)
-async def cancel(run_id: int, user: Qa, db: Db) -> CancelOut:
-    run = await request_cancel(db, run_id)
-    await db.commit()
+async def cancel(run_id: int, request: Request, user: Qa) -> CancelOut:
+    run = await reviews.cancel(request.app.state.db, request.app.state.git_host, run_id, user)
     return CancelOut(status=run.status, cancel_requested=run.cancel_requested_at is not None)
 
 

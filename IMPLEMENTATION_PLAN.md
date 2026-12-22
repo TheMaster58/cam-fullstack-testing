@@ -24,7 +24,7 @@
 | 11 ✅ | Agent configuration API | 3 Configuration |
 | 12 ✅ | Agent configuration pages | 3 |
 | 13 ✅ | Agent tools and the seed pipeline | 4 Generate |
-| 14 | Orchestrator and step job | 4 |
+| 14 ✅ | Orchestrator and step job | 4 |
 | 15 | Review API, webhook and poller | 4 |
 | 16 | Review pages: **agents write tests, people approve them** | 4 |
 | 17 | Hardening | 5 |
@@ -473,20 +473,24 @@ def briefing(extras) -> str                                               # goes
 
 **Goal:** a generate run goes from *queued* to *in review* with an MR (§7).
 
-**Files:** `app/{orchestrator,generate,rules}.py`, `POST /suites/{id}/generate`
+**Files:** `app/{orchestrator,generate,rules,reviews,step_files}.py`, `POST /suites/{id}/generate`, `tests/generate/`
 
 **Interfaces**
 ```python
 # orchestrator.py: the only code that changes the status of generate runs. Every function locks the run row first.
 async def start_generate(session, suite, environment, user, instructions) -> Run
-async def step_pushed(session, step_id, mr: MR, head_sha: str, results: list[cam.StepResult]) -> None
+async def step_started(session, step_id) -> None
+async def step_pushed(session, step_id, mr: MR, head_sha: str, results: list[cam.StepResult]) -> bool   # False: cancelled meanwhile
 async def step_failed(session, step_id, error: str) -> None
 async def rerun(session, step_id, user, *, feedback: str | None, fresh: bool = False) -> None
 async def on_mr_state(session, mr: MR, *, via: Literal["app", "gitlab"], reviewer: str | None) -> bool
 async def cancel(session, run_id, user) -> None
 # rules.py
-def check_changes(changed: Mapping[str, str], product: str, step_dir: str) -> list[str]
+def check_changes(changed: Mapping[str, str], product: str, *step_dirs: str) -> list[str]
 def find_secrets(diff: str, known: Iterable[str]) -> list[str]        # file and line, never the value
+# reviews.py: the same for GitLab and our state together; what the routes call
+async def request_rerun(db, host, step_id, user, *, feedback: str | None, fresh: bool = False) -> None
+async def cancel(db, host, run_id, user) -> Run
 ```
 
 **Rules**
@@ -497,6 +501,12 @@ def find_secrets(diff: str, known: Iterable[str]) -> list[str]        # file and
 - If a rule fails, nothing is pushed. The agent gets **one** automatic attempt to fix it, with the rule's message as feedback; after that the step fails.
 - An agent that changes nothing still gets an MR with its `output.md`.
 - `token_provider` returns the token of the user who started this attempt. CAM's `AuthError` → "GitHub no longer accepts your sign-in. Sign in again and press Re-run."
+- A step's status `waiting` means that its turn has not come. Steps that share a merge request always change their status together, and a re-run repeats all of them with the same feedback.
+- Before the agent's second attempt, its changes to files outside of its folders are undone: it may have no tool to do that.
+- `bddgen` runs only if the step changed something besides its own folder in `runs/`.
+- Texts of agents go to GitLab only through `step_files.harmless`: GitLab carries out a line like `/merge` as the author, which would be us. This also applies to the comments of Phase 15.
+- An open merge request is found by its branch, so a worker that disappears after the push does no harm.
+- A re-run needs the pipeline as it was at the start (409 `pipeline_changed`).
 - CAM keeps its session for the whole run, so it gets its own connection in `AUTOCOMMIT` mode: no transaction stays open.
 
 **Tests** (`FakeSdkClient`, `FakeGitHost`, local bare repo): every transition, and every illegal one · three steps with approval · steps without approval · rule violations: other product, `common/`, `package.json`, link, secret · automatic fix succeeds, fails · **revoked token** · cancel while queued, running and in review · lost worker, then re-run · re-run keeps the reviewer's edit · `fresh` starts from `main`.

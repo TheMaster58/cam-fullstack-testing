@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import stat
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Collection, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,10 +17,17 @@ from uuid import uuid4
 from app.git_host.base import GitHostError, Remote
 from app.git_host.git import Git
 
-__all__ = ["ArtifactsRepo", "Identity", "Remote", "Worktree"]
+__all__ = ["ArtifactsRepo", "Change", "Identity", "Remote", "Worktree"]
 
 _NETWORK_S = 300
 _NEVER_COMMITTED = "node_modules\n.playwright-mcp\n.features-gen\ntest-results\n"
+
+
+@dataclass(frozen=True)
+class Change:
+    path: str
+    kind: str  # added, modified, deleted
+    link: str | None = None  # for a symbolic link: where it points
 
 
 @dataclass(frozen=True)
@@ -93,6 +100,11 @@ class ArtifactsRepo:
             if found.code == 0:
                 return found.text
         raise unknown
+
+    async def contains(self, ref: str, sha: str) -> bool:
+        """Is this commit part of the branch? Also False if it has not been fetched."""
+        known = await self._git.run("merge-base", "--is-ancestor", sha, await self.resolve(ref))
+        return known.code == 0
 
     async def tree(self, ref: str, prefix: str) -> list[str]:
         """All files below a folder; "" is the whole repository."""
@@ -167,9 +179,7 @@ class Worktree:
 
     async def commit(self, message: str, trailers: Mapping[str, str] | None = None) -> str | None:
         """Commits all changes and returns the commit, or None if there are none."""
-        if inner := await asyncio.to_thread(self._inner_repository):
-            raise GitHostError(422, "inner_repository", f"{inner} is a Git repository of its own")
-        await self._git.ok("add", "--all", cwd=self.path, env=self._env)
+        await self._stage()
         unchanged = await self._git.run("diff", "--cached", "--quiet", cwd=self.path, env=self._env)
         if unchanged.code == 0:
             return None
@@ -177,6 +187,45 @@ class Worktree:
         env = self._env | self._identity.env
         await self._git.ok("commit", "--quiet", "-F", "-", *lines, cwd=self.path, env=env, stdin=message)
         return (await self._git.ok("rev-parse", "HEAD", cwd=self.path, env=self._env)).text
+
+    async def changes(self) -> list[Change]:
+        """What is different from the last commit."""
+        await self._stage()
+        listed = await self._diff("--raw", "-z", "--abbrev=40")
+        parts = listed.split("\0")
+        kinds = {"A": "added", "D": "deleted"}
+        found = []
+        for about, path in zip(parts[::2], parts[1::2], strict=False):
+            _, mode, _, blob, status = about.split(" ")
+            link = None
+            if mode == "120000":
+                link = (await self._git.ok("cat-file", "blob", blob)).out.decode("utf-8", "replace")
+            found.append(Change(path, kinds.get(status, "modified"), link))
+        return found
+
+    async def diff(self) -> str:
+        """The changes as text, without lines around them."""
+        await self._stage()
+        return await self._diff("--unified=0", "--text", "--no-color", "--no-ext-diff", "--no-textconv")
+
+    async def undo(self, paths: Collection[str]) -> None:
+        """Puts these files back to how they were in the last commit."""
+        if paths:
+            await self._stage()
+            env = self._env | {"GIT_LITERAL_PATHSPECS": "1"}
+            command = ["restore", "--source=HEAD", "--staged", "--worktree", "--", *paths]
+            await self._git.ok(*command, cwd=self.path, env=env)
+
+    async def _diff(self, *options: str) -> str:
+        done = await self._git.ok(
+            "diff", "--cached", "--no-renames", *options, "HEAD", cwd=self.path, env=self._env
+        )
+        return done.out.decode("utf-8", "replace")
+
+    async def _stage(self) -> None:
+        if inner := await asyncio.to_thread(self._inner_repository):
+            raise GitHostError(422, "inner_repository", f"{inner} is a Git repository of its own")
+        await self._git.ok("add", "--all", cwd=self.path, env=self._env)
 
     async def push(self, *, expected: str | None = None) -> None:
         """Adds the commits to the branch.
