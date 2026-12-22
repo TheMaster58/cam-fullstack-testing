@@ -1,0 +1,58 @@
+[project]
+name = "cam-fullstack-testing"
+version = "0.1.0"
+description = "AI agents write BDD tests, people review them, and the platform runs them"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic~=1.20",
+    "asyncpg~=0.32",
+    "copilot-agent-manager",
+    "fastapi~=0.168",
+    "httpx~=0.29",
+    "pydantic-settings~=2.16",
+    "redis~=8.2",
+    "sqlalchemy[asyncio]~=2.0",
+    "uvicorn~=0.58",
+]
+
+[dependency-groups]
+dev = [
+    "mypy~=1.14",  # 2.x needs a newer pathspec than CAM 0.1.0 allows
+    "pytest~=9.2",
+    "pytest-asyncio~=1.5",
+    "python-dotenv~=1.0",
+    "ruff~=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+copilot-agent-manager = { git = "https://github.com/TheMaster58/cam.git", tag = "v0.1.0" }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "browser: runs real Playwright tests",
+    "gitlab: needs the local GitLab (opt-in: -m gitlab)",
+    "live: makes real Copilot calls (opt-in: -m live)",
+]
+addopts = "-m 'not live and not gitlab'"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ASYNC240"]  # small files, nothing else is waiting
+
+[tool.mypy]
+strict = true
+files = ["app"]
+plugins = ["pydantic.mypy"]

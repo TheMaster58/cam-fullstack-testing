@@ -11,7 +11,7 @@
 | Phase | Result | Milestone |
 |---|---|---|
 | 0 ✅ | Repo tooling, and trials of the riskiest assumptions | 1 Foundation |
-| 1 | Backend skeleton: settings, database, migrations, health | 1 |
+| 1 ✅ | Backend skeleton: settings, database, migrations, health | 1 |
 | 2 | GitHub login and roles | 1 |
 | 3 | Frontend shell | 1 |
 | 4 | Job queue, worker, Docker images, compose | 1 |
@@ -120,7 +120,7 @@ def create_app(settings: Settings) -> FastAPI
 
 **Tests:** a missing setting names the variable · migrating an empty database creates both sets of tables · migrating twice, and twice at once, is harmless · autogenerate finds no difference · health with Redis down gives 503 · unknown errors give a generic 500 without details.
 
-**Done when:** `uv run uvicorn app.main:app --factory` serves a healthy `/api/health`, and `.github/workflows/ci.yml` runs a green `backend` job.
+**Done when:** `uv run uvicorn app.main:create_app --factory` serves a healthy `/api/health`, and `.github/workflows/ci.yml` runs a green `backend` job.
 
 ---
 
