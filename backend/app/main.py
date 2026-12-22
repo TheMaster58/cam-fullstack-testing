@@ -16,7 +16,7 @@ from app.auth.sessions import SessionStore
 from app.config import Settings, get_settings
 from app.db import Database, migrate
 from app.errors import install_error_handlers
-from app.routers import auth, health, users
+from app.routers import auth, health, runs, users
 
 
 def create_app(
@@ -56,7 +56,7 @@ def create_app(
     app.state.settings = settings
     install_error_handlers(app)
     api = APIRouter(prefix="/api", dependencies=[Depends(check_origin)])
-    for module in (health, auth, users):
+    for module in (health, auth, users, runs):
         api.include_router(module.router)
     app.include_router(api)
     return app

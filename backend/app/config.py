@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 import cam
-from pydantic import SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
@@ -31,6 +33,9 @@ class Settings(BaseSettings):
     frontend_origin: str
     admin_github_logins: Annotated[frozenset[str], NoDecode]  # lower case
     allowed_github_org: str | None = None  # None: only admins can sign in
+
+    execute_concurrency: int = Field(2, ge=1)  # jobs at the same time, per worker
+    generate_concurrency: int = Field(2, ge=1)
 
     @field_validator("database_url")
     @classmethod
@@ -82,6 +87,17 @@ def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
             for e in exc.errors(include_input=False)
         ]
     raise SettingsError("; ".join(problems)) from None
+
+
+def forget_secrets() -> None:
+    """Remove everything secret from this process's environment, after the settings were read.
+
+    Copilot passes its environment on to every MCP server.
+    """
+    secret = {name for name, field in Settings.model_fields.items() if field.annotation is SecretStr}
+    for name in list(os.environ):
+        if name.lower() in secret or re.search(r"_(URL|KEY|SECRET|TOKEN|PASSWORD)$", name.upper()):
+            del os.environ[name]
 
 
 @lru_cache

@@ -1,0 +1,80 @@
+# The whole app: docker compose up --build, then http://localhost:8088
+# Uses backend/.env, except for the values below. Postgres and Redis are not reachable from outside.
+name: cam-fullstack-testing
+
+x-backend: &backend
+  env_file: backend/.env
+  environment: &backend-env
+    DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/app
+    REDIS_URL: redis://redis:6379/0
+    FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8088}
+    TEST_DATABASE_URL: ""
+  init: true
+  restart: unless-stopped
+
+x-worker: &worker
+  <<: *backend
+  build: { context: backend, target: worker }
+  image: cam-fullstack-testing-worker
+  depends_on:
+    api: { condition: service_healthy } # it updates the tables
+  stop_grace_period: 40s
+  shm_size: 1gb # Chromium
+  healthcheck:
+    test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/worker-alive) )) -lt 30"]
+    interval: 10s
+    start_period: 30s
+
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: app }
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "app", "-h", "127.0.0.1"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # sessions and cached tokens only
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  api:
+    <<: *backend
+    build: { context: backend, target: api }
+    image: cam-fullstack-testing-api
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"] # GitHub sends the browser here after a login
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 5s
+      timeout: 8s
+      retries: 5
+      start_period: 40s
+
+  worker-tests:
+    <<: *worker
+    command: ["execute"]
+
+  worker-agents:
+    <<: *worker
+    command: ["generate"]
+
+  web:
+    build: frontend
+    image: cam-fullstack-testing-web
+    ports: ["127.0.0.1:${WEB_PORT:-8088}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  postgres:

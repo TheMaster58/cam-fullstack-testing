@@ -1,7 +1,9 @@
+import os
+
 import pytest
 from cryptography.fernet import Fernet
 
-from app.config import SettingsError, load_settings
+from app.config import SettingsError, forget_secrets, load_settings
 
 VALID = {
     "DATABASE_URL": "postgresql+asyncpg://user:hunter2@localhost/db",
@@ -61,3 +63,15 @@ def test_lists_and_empty_values(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = load_settings(env_file=None)
     assert settings.admin_github_logins == frozenset({"ada", "grace"})
     assert settings.allowed_github_org is None
+
+
+def test_a_worker_forgets_its_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Copilot passes the whole environment on to every MCP server."""
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql+asyncpg://user:hunter5@localhost/test")
+    monkeypatch.setenv("SOME_TOKEN", "hunter6")
+    settings = load_settings(env_file=None)
+    forget_secrets()
+    assert not [name for name, value in os.environ.items() if "hunter" in value]
+    assert VALID["CAM_SECRET_KEY"] not in os.environ.values()
+    assert os.environ["PATH"]
+    assert settings.github_client_secret.get_secret_value() == "hunter4"

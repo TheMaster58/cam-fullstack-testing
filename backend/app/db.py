@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,10 @@ class Database:
     def session(self) -> AsyncSession:
         """Use as `async with db.session() as session:`. Nothing is saved without a commit."""
         return self._sessions()
+
+    def begin(self) -> AbstractAsyncContextManager[AsyncSession]:
+        """A session that commits at the end, or rolls back after an error."""
+        return self._sessions.begin()
 
     async def dispose(self) -> None:
         await self.engine.dispose()

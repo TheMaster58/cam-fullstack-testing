@@ -58,3 +58,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+
+  images: # without the worker's, which is 4 GB of browsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp backend/.env.example backend/.env && docker compose config --quiet
+      - run: docker compose build api web

@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI app. The workers follow in Phase 4 of the [implementation plan](../IMPLEMENTATION_PLAN.md).
+FastAPI app and workers. Workers run in Docker (`docker compose up --build` in the main folder); the API can also run directly:
 
 Needs Python 3.12, `uv`, Postgres 15 or newer and Redis.
 

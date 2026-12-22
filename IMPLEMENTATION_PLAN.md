@@ -14,7 +14,7 @@
 | 1 ✅ | Backend skeleton: settings, database, migrations, health | 1 |
 | 2 ✅ | GitHub login and roles | 1 |
 | 3 ✅ | Frontend shell | 1 |
-| 4 | Job queue, worker, Docker images, compose | 1 |
+| 4 ✅ | Job queue, worker, Docker images, compose | 1 |
 | 5 | Environments, products and services | 2 Run tests |
 | 6 | Playwright-BDD template with the common API steps | 2 |
 | 7 | Git: local worktrees, GitLab, bootstrap script | 2 |
@@ -203,6 +203,7 @@ async def stream(run_id, after: int) -> AsyncIterator[RunEvent]   # stored event
 - The worker looks for jobs every second, sends a heartbeat every 5 s, and on the same beat checks `runs.cancel_requested_at` and sets `cancel`.
 - A job without a heartbeat for 60 s becomes `lost` and its run or step fails with "The worker stopped". It is **not** retried automatically: agent runs cost money, and a person can press Re-run.
 - On `SIGTERM` the worker takes no new jobs, cancels the running ones and records that.
+- Lock order everywhere: first the run, then its jobs. Otherwise cancelling and finishing at the same moment can deadlock.
 - `append_event` takes an advisory lock per run, so events become visible in order and the live view cannot skip one.
 - The worker removes secret settings from `os.environ` before CAM starts, because Copilot passes its environment to every MCP server.
 - Worker image: Playwright image + Python + git + the backend + pinned `@playwright/mcp` + the Copilot runtime (`python -m copilot download-runtime`). nginx serves the frontend and forwards `/api`, but not `/internal`.
