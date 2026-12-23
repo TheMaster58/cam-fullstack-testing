@@ -6,12 +6,14 @@ AI agents write Playwright tests in BDD format, QA engineers review each agent's
 |---|---|
 | [`backend/`](backend/) | FastAPI app, workers, migrations and the template of the test repository |
 | [`frontend/`](frontend/) | React app |
-| [`docs/`](docs/) | [User guide](docs/USER_GUIDE.md), [admin guide](docs/ADMIN_GUIDE.md) and [GitLab setup](docs/GITLAB_SETUP.md) |
+| [`docs/`](docs/) | [Installation](docs/INSTALL.md), [user guide](docs/USER_GUIDE.md), [admin guide](docs/ADMIN_GUIDE.md) and [GitLab setup](docs/GITLAB_SETUP.md) |
 | [`deploy/`](deploy/) | What a server needs in addition: HTTPS, backup and restore |
 
 ## Run it
 
-With Docker (needs [`.env`](.env.example) and [`backend/.env`](backend/.env.example)):
+**First time:** [step by step with Docker](docs/INSTALL.md), on your own computer or on AWS EC2.
+
+After that, with Docker (needs [`.env`](.env.example) and [`backend/.env`](backend/.env.example)):
 
 ```
 docker compose up --build        # http://localhost:8088

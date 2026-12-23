@@ -71,7 +71,7 @@ cam-fullstack-testing/
 │                                   # + profile "gitlab": local GitLab CE for development
 ├── deploy/                         # for a server: HTTPS (Caddy), published images, backup and restore
 ├── .github/workflows/              # ci.yml: tests; release.yml: publishes the images of a tag v*
-├── docs/                           # USER_GUIDE.md, ADMIN_GUIDE.md
+├── docs/                           # INSTALL.md, USER_GUIDE.md, ADMIN_GUIDE.md
 │   └── GITLAB_SETUP.md             # local GitLab CE setup + moving to enterprise GitLab
 ├── backend/
 │   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, copilot-agent-manager @ git+...

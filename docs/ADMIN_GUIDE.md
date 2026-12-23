@@ -1,9 +1,9 @@
 # Admin guide
 
-How to install the app on a server, set it up and keep it running. For a computer of your own, the [README](../README.md) is enough. GitLab has [its own guide](GITLAB_SETUP.md).
+How to install the app on a server, set it up and keep it running. Step-by-step instructions for your own computer and for AWS EC2 are in [INSTALL.md](INSTALL.md); this guide is for any Linux server. GitLab has [its own guide](GITLAB_SETUP.md).
 
 ## 1. What you need
-- A Linux server with Docker Compose 2.24 or newer and Git. As a start: 4 cores, 16 GB of memory and 100 GB of disk space.
+- A Linux server (x86, not Arm) with Docker Compose 2.24 or newer and Git. As a start: 4 cores, 16 GB of memory and 100 GB of disk space.
 - A domain name for it. Ports 80 and 443 must be open to your users. Nothing else is reachable from outside.
 - From the server: access to GitHub and Copilot, to GitLab, and to every environment that is tested.
 - A GitHub OAuth app (*Settings → Developer settings → OAuth Apps*) with the callback URL `https://<domain>/api/auth/callback`.
@@ -13,7 +13,7 @@ How to install the app on a server, set it up and keep it running. For a compute
 
 ## 2. Install
 ```
-git clone --branch v1.0.0 https://github.com/TheMaster58/cam-fullstack-testing.git && cd cam-fullstack-testing
+git clone --branch v1.0.0-rc.2 https://github.com/TheMaster58/cam-fullstack-testing.git && cd cam-fullstack-testing
 cp .env.example .env && cp backend/.env.example backend/.env && chmod 600 .env backend/.env
 ```
 If the images are private, sign in once with a GitHub token that can read packages: `docker login ghcr.io`.
@@ -24,7 +24,7 @@ POSTGRES_PASSWORD=...
 REDIS_PASSWORD=...
 COMPOSE_FILE=docker-compose.yml:deploy/server.yml
 DOMAIN=tests.example.com
-VERSION=v1.0.0
+VERSION=v1.0.0-rc.2
 ```
 
 **`backend/.env`**: the addresses of the database, of Redis and of the app are set by the compose files. Fill in:
@@ -44,10 +44,11 @@ TLS=tls /https/server.crt /https/server.key
 
 **A certificate authority of your own** for GitLab: put its file in `deploy/ca/`, for example `deploy/ca/company.pem`, and set `GITLAB_CA_BUNDLE=/company/company.pem` in `backend/.env`.
 
-Then start it, and prepare the GitLab project:
+Then start it, prepare the GitLab project, and create the agents:
 ```
 docker compose up -d --wait
 docker compose run --rm api python -m app.scripts.bootstrap_artifacts_repo
+docker compose run --rm api python -m app.scripts.seed
 ```
 
 ## 3. Set it up in the browser
@@ -57,7 +58,7 @@ Sign in with a login from `ADMIN_GITHUB_LOGINS`, and create in this order:
 3. **Products** and their *Services*. For each environment, a service has an address and a login that uses the secrets. *Save and test* tries it out.
 4. **Users**: everybody signs in once, and then you give them the role `qa` or `admin`. *Name in GitLab* is optional: GitLab then asks them to review the runs that they start. They must be members of the GitLab project.
 
-Agents, prompts, skills and pipelines are there from the start. Change them on their pages; each prompt keeps its earlier versions. *Requires approval* at a pipeline's step decides whether people review it; leave it on unless a step only formats files. The *Audit log* shows who changed what.
+The last command of the installation created agents, prompts, skills and a pipeline. Change them on their pages; each prompt keeps its earlier versions. *Requires approval* at a pipeline's step decides whether people review it; leave it on unless a step only formats files. The *Audit log* shows who changed what.
 
 ## 4. Backups
 `deploy/backup.sh` saves the database in `backups/`, and deletes its backups that are older than 30 days (`KEEP_DAYS`). Every night, with `crontab -e`:
