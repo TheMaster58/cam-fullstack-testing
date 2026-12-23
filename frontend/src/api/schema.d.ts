@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{user_id}/gitlab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Gitlab Username
+         * @description Merge requests of the runs they start then ask them for a review.
+         */
+        put: operations["set_gitlab_username_api_users__user_id__gitlab_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{user_id}/role": {
         parameters: {
             query?: never;
@@ -1567,6 +1587,14 @@ export interface components {
              */
             instructions: string;
         };
+        /**
+         * GitLabIn
+         * @description Their name in GitLab, without the "@". Empty: none.
+         */
+        GitLabIn: {
+            /** Username */
+            username: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2536,6 +2564,23 @@ export interface components {
             avatar_url: string | null;
             role: components["schemas"]["Role"];
         };
+        /** UserRowOut */
+        UserRowOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Login */
+            login: string;
+            /** Name */
+            name: string | null;
+            /** Avatar Url */
+            avatar_url: string | null;
+            role: components["schemas"]["Role"];
+            /** Gitlab Username */
+            gitlab_username: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2713,7 +2758,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserOut"][];
+                    "application/json": components["schemas"]["UserRowOut"][];
+                };
+            };
+        };
+    };
+    set_gitlab_username_api_users__user_id__gitlab_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitLabIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRowOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

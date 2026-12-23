@@ -1,0 +1,51 @@
+# Changes docker-compose.yml for a server: published images, and HTTPS as the only way in.
+# See docs/ADMIN_GUIDE.md. The .env next to docker-compose.yml chooses it with COMPOSE_FILE.
+
+x-logging: &logging
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+x-backend: &backend
+  <<: *logging
+  build: !reset null
+  environment:
+    FRONTEND_ORIGIN: https://${DOMAIN:?see docs/ADMIN_GUIDE.md}
+    GITHUB_OAUTH_CALLBACK_URL: https://${DOMAIN}/api/auth/callback
+  volumes: ["./deploy/ca:/company:ro"] # for GITLAB_CA_BUNDLE
+
+x-worker: &worker
+  <<: *backend
+  image: ${IMAGES:-ghcr.io/themaster58}/cam-fullstack-testing-worker:${VERSION:?see docs/ADMIN_GUIDE.md}
+
+services:
+  postgres: *logging
+  redis: *logging
+
+  api:
+    <<: *backend
+    image: ${IMAGES:-ghcr.io/themaster58}/cam-fullstack-testing-api:${VERSION}
+    ports: !reset []
+
+  worker-tests: *worker
+  worker-agents: *worker
+
+  web:
+    <<: *logging
+    build: !reset null
+    image: ${IMAGES:-ghcr.io/themaster58}/cam-fullstack-testing-web:${VERSION}
+    ports: !reset []
+
+  https:
+    <<: *logging
+    image: caddy:2-alpine
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment: { DOMAIN: "${DOMAIN}", TLS: "${TLS:-}" }
+    volumes: # not in the workers: they run code that nobody has reviewed, which must not see the key
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/https:/https:ro
+      - caddy:/data
+    depends_on:
+      web: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  caddy:

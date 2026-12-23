@@ -22,6 +22,12 @@ playwright-report/
 test-results/
 /data/
 
+# On a server
+/backups/
+/deploy/ca/*
+/deploy/https/*
+!.gitkeep
+
 .DS_Store
 .idea/
 spikes/_out/

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 from urllib.parse import quote
@@ -32,10 +33,11 @@ _INVALID = "gitlab_invalid"
 _NO_ONE, _MAINTAINERS = 0, 40
 # GitLab works these out in the background.
 _UNDECIDED = {"unchecked", "checking", "preparing", "approvals_syncing"}
+_NOT_APPROVED = "Approvals are missing in GitLab"
 _PROBLEMS = {
     "conflict": "There are conflicts with the target branch",
     "draft_status": "It is a draft",
-    "not_approved": "Approvals are missing in GitLab",
+    "not_approved": _NOT_APPROVED,
     "requested_changes": "A reviewer asked for changes in GitLab",
     "discussions_not_resolved": "There are open threads in GitLab",
     "ci_must_pass": "A pipeline in GitLab has to pass first",
@@ -97,8 +99,19 @@ class GitLabHost:
                 and data["sha"] == await self._head(data["source_branch"])
             )
             if settled or time.monotonic() > until:
-                return _to_mr(data)
+                mr = _to_mr(data)
+                if data["detailed_merge_status"] == "not_approved" and mr.problem == _NOT_APPROVED:
+                    return replace(mr, problem=await self._approvals(iid))
+                return mr
             await asyncio.sleep(0.5)
+
+    async def _approvals(self, iid: int) -> str:
+        """How many are missing. Only paid versions of GitLab know."""
+        try:
+            left = (await self._call("GET", f"/merge_requests/{iid}/approvals")).get("approvals_left")
+        except GitHostError:
+            left = None
+        return f"Waiting for {left} approval{'s' if left > 1 else ''} in GitLab" if left else _NOT_APPROVED
 
     async def find_mr(self, source_branch: str) -> MR | None:
         query = f"state=opened&source_branch={quote(source_branch, safe='')}"
@@ -158,6 +171,13 @@ class GitLabHost:
         if data["draft"] != draft:
             title = _DRAFT + data["title"] if draft else _to_mr(data).title
             await self._call("PUT", f"/merge_requests/{iid}", {"title": title})
+
+    async def ask_reviewer(self, iid: int, username: str) -> bool:
+        found = await self._call("GET", f"{self._user_url}s?username={quote(username, safe='')}")
+        if not found:
+            return False
+        await self._call("PUT", f"/merge_requests/{iid}", {"reviewer_ids": [found[0]["id"]]})
+        return True
 
     async def close(self, iid: int) -> None:
         data = await self._call("GET", f"/merge_requests/{iid}")

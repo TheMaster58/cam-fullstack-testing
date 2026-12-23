@@ -1,0 +1,7 @@
+# Changes deploy/server.yml for test_server.py: other settings, and a port that needs to be in the address.
+services:
+  api: &ours
+    env_file: !override ["${CFT_TEST_ENV_FILE}"]
+    environment: { FRONTEND_ORIGIN: "https://localhost:${HTTPS_PORT}" }
+  worker-tests: *ours
+  worker-agents: *ours

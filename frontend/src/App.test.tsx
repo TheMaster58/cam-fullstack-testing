@@ -117,6 +117,27 @@ test("users: change a role", async () => {
   expect(calls).toContainEqual({ call: "PUT /api/users/2/role", body: { role: "qa" } });
 });
 
+test("users: their names in GitLab", async () => {
+  let gitlab_username: string | null = null;
+  const { calls } = renderApp("/users", {
+    "GET /api/me": { body: ada },
+    "GET /api/users": () => ({ body: [{ ...bob, gitlab_username }] }),
+    "PUT /api/users/2/gitlab": (body) => {
+      gitlab_username = (body as { username: string }).username;
+      return { body: { ...bob, gitlab_username } };
+    },
+  });
+  const field = await screen.findByRole("textbox", { name: "GitLab name of bob" });
+  await userEvent.click(field);
+  await userEvent.tab(); // nothing was changed
+  await userEvent.type(field, "bob.b{Enter}");
+  await waitFor(() =>
+    expect(calls).toContainEqual({ call: "PUT /api/users/2/gitlab", body: { username: "bob.b" } }),
+  );
+  expect(calls.filter((c) => c.call.startsWith("PUT"))).toHaveLength(1);
+  expect(await screen.findByDisplayValue("bob.b")).toBeVisible();
+});
+
 test("users: the server's reason is shown when a change is refused", async () => {
   renderApp("/users", {
     "GET /api/me": { body: ada },

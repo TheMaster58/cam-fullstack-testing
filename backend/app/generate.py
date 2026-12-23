@@ -66,6 +66,7 @@ class _Plan:
     previous_merge: str | None
     token: str | None  # GitHub, of the user who started this attempt
     secrets: list[str]
+    reviewer: str | None  # in GitLab: whoever started the run
 
     @property
     def branch(self) -> str:
@@ -174,6 +175,7 @@ class Generator:
             previous_merge=before[-1].merge_sha if before else None,
             token=self._cipher.decrypt(user.token_ciphertext) if user.token_ciphertext else None,
             secrets=await secret_values(session, self.kit.secrets, product.id, environment.id),
+            reviewer=starter.gitlab_username,
         )
 
     async def _run(self, ctx: JobContext, plan: _Plan, folder: Path) -> None:
@@ -216,13 +218,20 @@ class Generator:
             await self._host.comment(mr.iid, describe_attempt(plan.about, outputs))
             await self._host.set_draft(mr.iid, False)
             return mr
-        return await self._host.open_mr(
+        mr = await self._host.open_mr(
             plan.branch,
             self._settings.gitlab_default_branch,
             plan.about.title,
             describe(plan.about, outputs, attempt.changed, attempt.tests, await self._versions(attempt)),
             plan.about.labels,
         )
+        if plan.reviewer:
+            try:
+                if not await self._host.ask_reviewer(mr.iid, plan.reviewer):
+                    logger.warning("GitLab does not know the user %s", plan.reviewer)
+            except GitHostError as exc:
+                logger.warning("Nobody was asked to review !%s: %s", mr.iid, exc.message)
+        return mr
 
     async def _versions(self, attempt: _Attempt) -> dict[str, int]:
         ids = {agent: id for result in attempt.results for agent, id in result.prompt_version_ids.items()}

@@ -71,7 +71,8 @@ The script is idempotent: each step is skipped if it is already done. It:
 
 ### A7. Automated tests
 - `pytest` (default) uses `FakeGitHost`, which keeps merge requests in memory and does real merges in a local Git repository. No GitLab is needed.
-- `pytest -m gitlab` runs the same tests against the local container, plus a real webhook, the bootstrap script and the smoke test of A6 with scripted agents. They need only a running container, and use projects of their own whose names start with `test-`.
+- `pytest -m gitlab` runs the same tests against the local container, plus a real webhook, the bootstrap script and the smoke test of A6 with scripted agents. They need only a running container, and use projects of their own whose names start with `test-`. One of them puts HTTPS with a private certificate authority in front of GitLab.
+- `GITLAB_CE=<tag> docker compose --profile gitlab up -d gitlab` starts another version, to rehearse with the major version of your enterprise GitLab. Use a tag of [gitlab/gitlab-ce](https://hub.docker.com/r/gitlab/gitlab-ce/tags), and an empty volume: GitLab cannot go back to an older version with the same data.
 
 ---
 
@@ -110,18 +111,17 @@ GITLAB_URL=https://<enterprise-gitlab>
 GITLAB_PROJECT=<group>/cam-fullstack-testing-artifacts
 GITLAB_TOKEN=<enterprise token>
 GITLAB_WEBHOOK_SECRET=<new random string>
-GITLAB_CA_BUNDLE=/etc/ssl/certs/corp-ca.pem      # if needed
+GITLAB_CA_BUNDLE=/company/company.pem      # if needed: the file deploy/ca/company.pem
 GIT_BOT_EMAIL=<address that passes push rules>
 GITLAB_WEBHOOK_URL=https://<cam-fullstack-testing>/api/webhooks/gitlab   # leave empty if GitLab cannot reach it
 ```
 **Before switching:** make sure **no generate run is `awaiting_review`**. Merge or reject them on the local instance, because MR numbers do not carry over. Then:
-1. Restart the API and workers.
-2. Delete `REPO_CACHE_DIR`, so the mirror is cloned again from the new remote.
-3. Run the bootstrap script, which only applies the settings and webhook that are missing.
+1. Create the API and the workers again: `docker compose up -d --force-recreate`. That also removes their local copies of the old repository. (Without Docker: delete the folder `DATA_DIR`, `backend/data` by default, and restart. It also contains the reports of earlier runs, so keep its folder `artifacts`.)
+2. Run the bootstrap script, which only applies the settings and webhook that are missing.
 
 ### B5. If approval rules are enforced
-- **CAM Fullstack Testing:** *Approve & merge* calls the merge API only once `approvals_left == 0`. Until then the step shows *Waiting for N approvals in GitLab* with a link.
-- **Reviewers:** they approve in GitLab with their own accounts. Map CAM Fullstack Testing users to GitLab usernames (`users.gitlab_username`), so CAM Fullstack Testing can add them as **MR reviewers** automatically.
+- **CAM Fullstack Testing:** *Approve & merge* works only once GitLab has all approvals. Until then the step shows *Waiting for N approvals in GitLab*, next to the link to the merge request.
+- **Reviewers:** they approve in GitLab with their own accounts. Enter their *Name in GitLab* on the page *Users*, and whoever starts a run becomes the **reviewer** of its merge requests. GitLab ignores people who are not members of the project.
 - **Optional:** `CODEOWNERS` in the artifacts repo can route `products/<slug>/` to that product's QA owners.
 
 ### B6. Operations
@@ -137,3 +137,5 @@ GITLAB_WEBHOOK_URL=https://<cam-fullstack-testing>/api/webhooks/gitlab   # leave
 - [ ] *Request changes* in CAM Fullstack Testing adds a commit to the same MR.
 - [ ] Approval rules (if any) block *Approve & merge* until satisfied.
 - [ ] No token or secret appears in commits, MR descriptions or job logs.
+
+**Rehearsed on 2026-12-23** with the local GitLab CE 19.6.4, by automated tests: the bootstrap script, the merge request gate with a webhook and with only the poller, *Request changes*, a certificate authority of its own, and reviewers. **Not possible there:** approval rules, which only paid versions have. They were tested with simulated answers of GitLab, so check that item with care. Execute runs and the search for secrets were tested without GitLab.

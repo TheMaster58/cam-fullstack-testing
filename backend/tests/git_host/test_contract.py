@@ -58,6 +58,14 @@ async def test_find_the_open_one_of_a_branch(remote: Remote) -> None:
     assert await remote.host.find_mr(branch) is None
 
 
+async def test_ask_a_reviewer(remote: Remote) -> None:
+    branch, _ = await remote.push({"a.txt": "1\n"})
+    mr = await remote.host.open_mr(branch, remote.target, "A", "", [])
+    assert await remote.host.ask_reviewer(mr.iid, "rita.reviewer")
+    assert not await remote.host.ask_reviewer(mr.iid, "nobody-with-this-name")
+    assert await remote.reviewer.asked(mr.iid) == ["rita.reviewer"]
+
+
 async def test_drafts_cannot_be_merged(remote: Remote) -> None:
     branch, sha = await remote.push({"a.txt": "1\n"})
     mr = await remote.host.open_mr(branch, remote.target, "A", "", [])

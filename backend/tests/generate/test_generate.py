@@ -11,7 +11,7 @@ import pytest
 from cam.testing import FakeRun
 from sqlalchemy import update
 
-from app.models import Job, JobStatus
+from app.models import Job, JobStatus, User
 from tests.generate.conftest import Studio
 from tests.setup.conftest import CLIENT_SECRET
 
@@ -88,6 +88,21 @@ async def test_three_steps(studio: Studio) -> None:
     assert {"step.start", "message", "step.end"} <= {e.type for e in stored}
     assert "message.delta" not in {e.type for e in stored}  # only live
     assert all(e.step_id for e in stored)
+
+
+@pytest.mark.parametrize(("name", "asked"), [("ada.l", ["ada.l"]), ("left-the-company", [])])
+async def test_whoever_started_the_run_is_asked_to_review(
+    studio: Studio, name: str, asked: list[str]
+) -> None:
+    await studio.begin(True)
+    studio.host.people.add("ada.l")
+    async with studio.db.begin() as session:
+        await session.execute(update(User).where(User.login == "ada").values(gitlab_username=name))
+    studio.sdk.script(writes(feature("a"), "Done"))
+    async with studio.worker():
+        run = await studio.settled(await studio.generate())
+    assert (run.status, run.error) == ("awaiting_review", None)
+    assert studio.host.entries[1].reviewers == asked
 
 
 async def test_steps_without_approval_share_a_merge_request(studio: Studio) -> None:

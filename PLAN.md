@@ -69,8 +69,10 @@ One Git repo (monorepo) with a `backend` and a `frontend` folder. Each has its o
 cam-fullstack-testing/
 ├── docker-compose.yml              # postgres, redis, api, worker-agents, worker-tests, web
 │                                   # + profile "gitlab": local GitLab CE for development
-├── .github/workflows/ci.yml        # backend and frontend jobs
-├── docs/GITLAB_SETUP.md            # local GitLab CE setup + moving to enterprise GitLab
+├── deploy/                         # for a server: HTTPS (Caddy), published images, backup and restore
+├── .github/workflows/              # ci.yml: tests; release.yml: publishes the images of a tag v*
+├── docs/                           # USER_GUIDE.md, ADMIN_GUIDE.md
+│   └── GITLAB_SETUP.md             # local GitLab CE setup + moving to enterprise GitLab
 ├── backend/
 │   ├── pyproject.toml  uv.lock     # fastapi, redis, httpx, copilot-agent-manager @ git+...
 │   ├── Dockerfile                  # targets: api, worker
@@ -103,6 +105,7 @@ class GitHost(Protocol):
     async def comment(self, iid, body) -> None
     async def merge(self, iid, message, sha) -> MR   # fails if the branch moved since the reviewer looked
     async def set_draft(self, iid, draft) -> None    # drafts cannot be merged
+    async def ask_reviewer(self, iid, username) -> bool # False: there is nobody with this name
     async def close(self, iid) -> None
     async def rebase(self, iid) -> None
     async def delete_branch(self, name) -> None
@@ -342,7 +345,7 @@ Feature: Orders API
 
 **Copilot identity:** generate steps run on the **triggering user's** Copilot seat through their stored `gho_` token. A step that is re-run uses the token of whoever asked for the re-run.
 
-**GitLab identity:** CAM Fullstack Testing talks to GitLab with **one bot token** (project access token). CAM Fullstack Testing users are GitHub identities and do not need GitLab accounts to review in CAM Fullstack Testing. Their identity goes into merge messages and commit trailers. People who review in GitLab use their own GitLab accounts. An optional `users.gitlab_username` lets CAM Fullstack Testing assign them as MR reviewers.
+**GitLab identity:** CAM Fullstack Testing talks to GitLab with **one bot token** (project access token). CAM Fullstack Testing users are GitHub identities and do not need GitLab accounts to review in CAM Fullstack Testing. Their identity goes into merge messages and commit trailers. People who review in GitLab use their own GitLab accounts. With the optional `users.gitlab_username` (page *Users*), whoever starts a run becomes the reviewer of its MRs.
 
 ---
 
@@ -412,6 +415,7 @@ Test code is **not** stored in Postgres: Git is the source of truth. Postgres ke
 | Suites | CRUD `/suites`, `POST /suites/{id}/generate {environment_id, instructions}`, `POST /suites/{id}/runs {environment_id, ref?}` |
 | Dashboard | `GET /dashboard`, `GET /dashboard/reviews` (steps that wait for a review, those of your own runs first) |
 | Trends | `GET /trends?product_id=&environment_id=&days=` (pass rate per day, flaky and slowest scenarios) |
+| Users (admin) | `GET /users`, `PUT /users/{id}/role`, `PUT /users/{id}/gitlab {username}` |
 | Notifications | `GET /notifications`, `POST /notifications/read {up_to}` |
 | Audit log | `GET /audit-log?before=&limit=` (admin) |
 | Runs | `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/steps`, `GET /runs/{id}/events` (SSE), `POST /runs/{id}/cancel`, `GET /runs/{id}/results`, `GET /runs/{id}/results/{result_id}/history`, `GET /runs/{id}/artifacts/{path}`, `GET /runs/{id}/report` |
@@ -468,6 +472,6 @@ The phases, their order and their tests are in [IMPLEMENTATION_PLAN.md](IMPLEMEN
 
 ## 18. Open items to confirm
 - Whether the org must approve the OAuth app. (Confirmed with CAM: a `gho_` token with the scopes in §10 can run Copilot sessions.)
-- Enterprise GitLab: whether **project access tokens** are allowed (otherwise a service account or a group token); whether **approval rules** are enforced (then CAM Fullstack Testing's *Approve & merge* must wait for human approvals in GitLab, since the bot cannot approve its own MR); and whether GitLab can reach CAM Fullstack Testing's webhook URL (otherwise the poller is the fallback).
+- Enterprise GitLab: whether **project access tokens** are allowed (otherwise a service account or a group token); whether **approval rules** are enforced (*Approve & merge* then waits for people's approvals in GitLab, since the bot cannot approve its own MR; built, but not yet tried with a paid GitLab); and whether GitLab can reach CAM Fullstack Testing's webhook URL (otherwise the poller is the fallback).
 - Whether a GitLab CI job in `cam-fullstack-testing-artifacts` should also run the tests on merge (the repo layout already supports it).
 - Network reach from the workers to every environment, especially UAT.

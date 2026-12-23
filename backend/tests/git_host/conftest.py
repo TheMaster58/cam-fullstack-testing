@@ -24,6 +24,7 @@ SECRET = "webhook-secret-11"
 class Reviewer(Protocol):
     async def comment(self, iid: int, body: str) -> None: ...
     async def thread(self, iid: int, body: str, path: str, line: int, *, resolved: bool = False) -> None: ...
+    async def asked(self, iid: int) -> list[str]: ...
 
 
 class Remote:
@@ -64,6 +65,9 @@ class FakeReviewer:
     async def thread(self, iid: int, body: str, path: str, line: int, *, resolved: bool = False) -> None:
         self._host.add_comment(iid, "rita", body, path=path, line=line, resolved=resolved)
 
+    async def asked(self, iid: int) -> list[str]:
+        return self._host.entries[iid].reviewers
+
 
 class GitLabReviewer:
     """A person who comments in GitLab's own pages."""
@@ -85,6 +89,10 @@ class GitLabReviewer:
         if resolved:
             thread = f"{mr}/discussions/{response.json()['id']}"
             (await self._http.put(thread, json={"resolved": True})).raise_for_status()
+
+    async def asked(self, iid: int) -> list[str]:
+        mr = (await self._http.get(f"{self._project}/merge_requests/{iid}")).json()
+        return [user["username"] for user in mr["reviewers"]]
 
 
 @pytest.fixture(scope="session")

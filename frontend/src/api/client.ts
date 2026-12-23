@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 export type User = components["schemas"]["UserOut"];
+export type UserRow = components["schemas"]["UserRowOut"];
 export type Role = components["schemas"]["Role"];
 export type Environment = components["schemas"]["EnvironmentOut"];
 export type Service = components["schemas"]["ServiceOut"];

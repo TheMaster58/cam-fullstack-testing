@@ -1,0 +1,42 @@
+name: Release
+
+# Publishes the images of a version, once somebody pushes its tag, such as v1.0.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { name: api, folder: backend, target: api }
+          - { name: worker, folder: backend, target: worker }
+          - { name: web, folder: frontend, target: "" }
+    env:
+      IMAGE: cam-fullstack-testing-${{ matrix.name }}
+      FOLDER: ${{ matrix.folder }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make room for the browsers
+        if: matrix.name == 'worker'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$IMAGE:$GITHUB_REF_NAME"
+          source="https://github.com/$GITHUB_REPOSITORY"
+          docker build ${TARGET:+--target "$TARGET"} --label "org.opencontainers.image.source=$source" -t "$image" "$FOLDER"
+          echo "IMAGE_TAG=$image" >>"$GITHUB_ENV"
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_TAG"

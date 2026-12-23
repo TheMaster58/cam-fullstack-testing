@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,6 +109,8 @@ class Git:
             config["credential.helper"] = _CREDENTIALS
         if network and self._remote and self._remote.ca_bundle:
             config["http.sslCAInfo"] = self._remote.ca_bundle
+            if sys.platform == "win32":
+                config["http.sslBackend"] = "openssl"  # the usual one there would not trust the file
         env |= {
             "LC_ALL": "C",
             "HOME": str(self.folder),

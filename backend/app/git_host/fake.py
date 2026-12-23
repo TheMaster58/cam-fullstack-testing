@@ -37,6 +37,7 @@ class _Entry:
     labels: list[str]
     notes: list[Note] = field(default_factory=list)
     own_comments: list[str] = field(default_factory=list)
+    reviewers: list[str] = field(default_factory=list)
 
 
 class FakeGitHost:
@@ -44,6 +45,7 @@ class FakeGitHost:
         self.remote = Remote(str(folder))
         self.entries: dict[int, _Entry] = {}
         self.expires: date | None = None
+        self.people = {"rita.reviewer"}
         self._secret = webhook_secret
         self._git = Git(folder)
 
@@ -138,6 +140,12 @@ class FakeGitHost:
     async def set_draft(self, iid: int, draft: bool) -> None:
         entry = self._entry(iid)
         entry.mr = replace(entry.mr, draft=draft)
+
+    async def ask_reviewer(self, iid: int, username: str) -> bool:
+        if username not in self.people:
+            return False
+        self._entry(iid).reviewers = [username]
+        return True
 
     async def close(self, iid: int) -> None:
         entry = self._entry(iid)

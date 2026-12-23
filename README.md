@@ -6,7 +6,8 @@ AI agents write Playwright tests in BDD format, QA engineers review each agent's
 |---|---|
 | [`backend/`](backend/) | FastAPI app, workers, migrations and the template of the test repository |
 | [`frontend/`](frontend/) | React app |
-| [`docs/`](docs/) | [GitLab setup](docs/GITLAB_SETUP.md) |
+| [`docs/`](docs/) | [User guide](docs/USER_GUIDE.md), [admin guide](docs/ADMIN_GUIDE.md) and [GitLab setup](docs/GITLAB_SETUP.md) |
+| [`deploy/`](deploy/) | What a server needs in addition: HTTPS, backup and restore |
 
 ## Run it
 
@@ -24,6 +25,8 @@ If your database is older than the passwords in `.env`, set the new one once:
 docker compose up -d postgres
 echo "ALTER USER postgres PASSWORD :'new'" | docker compose exec -T postgres sh -c 'psql -U postgres -v new="$POSTGRES_PASSWORD"'
 ```
+
+On a server, with HTTPS: see the [admin guide](docs/ADMIN_GUIDE.md).
 
 For development, start [backend](backend/README.md) and [frontend](frontend/README.md) by hand; both reload when a file changes.
 

@@ -116,3 +116,17 @@ def test_cipher_reads_values_of_older_keys() -> None:
     value = TokenCipher(old).encrypt("gho_x")
     assert TokenCipher(f"{new},{old}").decrypt(value) == "gho_x"
     assert TokenCipher(new).decrypt(value) is None  # key gone: the user signs in again
+
+
+async def test_gitlab_usernames(user: AddUser) -> None:
+    admin, qa = await user(Role.admin, "ada"), await user(Role.qa, "bob")
+    bob = next(u for u in (await admin.get("/api/users")).json() if u["login"] == "bob")
+    assert bob["gitlab_username"] is None
+    url = f"/api/users/{bob['id']}/gitlab"
+    answer = await admin.put(url, json={"username": " @bob.b "})
+    assert (answer.status_code, answer.json()["gitlab_username"]) == (200, "bob.b")
+    assert (await qa.put(url, json={"username": "x"})).status_code == 403
+    assert (await admin.put(url, json={"username": "no spaces"})).status_code == 422
+    [entry] = (await admin.get("/api/audit-log")).json()
+    assert (entry["kind"], entry["name"], entry["details"]) == ("GitLab name", "bob", "bob.b")
+    assert (await admin.put(url, json={"username": ""})).json()["gitlab_username"] is None

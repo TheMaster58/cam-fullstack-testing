@@ -118,6 +118,10 @@ class GitHost(Protocol):
         """Drafts cannot be merged."""
         ...
 
+    async def ask_reviewer(self, iid: int, username: str) -> bool:
+        """Makes this person the reviewer. False: there is nobody with this name."""
+        ...
+
     async def close(self, iid: int) -> None: ...
 
     async def rebase(self, iid: int) -> None:

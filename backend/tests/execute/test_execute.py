@@ -19,7 +19,7 @@ from app.redact import Redactor
 from app.tokens import Tokens
 from tests.conftest import Serve
 from tests.execute.conftest import World
-from tests.fixtures.sut import PASSWORD, Sut
+from tests.fixtures.sut import PASSWORD, Sut, run_sut
 from tests.playwright_probe import open_report
 
 pytestmark = pytest.mark.browser
@@ -210,6 +210,35 @@ async def test_secrets_are_not_stored(world: World, sut: Sut, serve: Serve) -> N
     for value in (PASSWORD, sut.token, "sut-secret"):
         assert value not in stored
     assert await world.app.state.redis.get(f"run-key:{run['id']}") is None
+
+
+async def test_one_suite_in_two_environments(world: World, sut: Sut, serve: Serve) -> None:
+    """Each has its own address, login and token."""
+    uat = await world.environment("uat")
+    await world.secret("ORDERS", "sut-secret")
+    await world.feature(
+        """
+        Scenario: signed in
+          Given I am authenticated to "orders-api"
+          When I send a GET request to "/echo"
+          Then the response status should be 200
+        """
+    )
+    suite, state = await world.suite(), world.app.state
+    with run_sut() as other:
+        other.token = "token-of-uat-31c4"
+        for environment, server in ((world.qa, sut), (uat, other)):
+            login = {"token_url": f"{server.url}/idp/token", "client_id": "cft", "auth_secret": "ORDERS"}
+            address = {"base_url": f"{server.url}/api", "auth_type": "client_credentials"}
+            await world.settings(address | login, environment=environment)
+        async with httpx.AsyncClient() as http, serve() as url, world.worker(internal_api_url=url):
+            state.tokens = Tokens(state.db, state.redis, state.secrets, state.cipher, http)
+            started = [await world.start(suite, environment_id=e["id"]) for e in (world.qa, uat)]
+            runs = [await world.finished(run) for run in started]
+        assert [run["status"] for run in runs] == ["passed", "passed"], runs
+        # A token of the other environment would have been refused, and a second one fetched
+        assert (sut.idp_requests, other.idp_requests) == (1, 1)
+    assert runs[0]["commit_sha"] == runs[1]["commit_sha"]
 
 
 async def test_settings_are_checked_again_at_the_start(world: World) -> None:

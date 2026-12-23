@@ -28,7 +28,7 @@
 | 15 ✅ | Review API, webhook and poller | 4 |
 | 16 ✅ | Review pages: **agents write tests, people approve them** | 4 |
 | 17 ✅ | Hardening | 5 |
-| 18 | Enterprise rehearsal and release | 5 |
+| 18 | Enterprise rehearsal and release (built; the checklist on the enterprise GitLab is open) | 5 |
 
 ---
 
@@ -595,17 +595,28 @@ async def cancel(db, host, run_id, user) -> Run
 - Images published by CI; compose file for a server with HTTPS; backup and restore of Postgres, tried once.
 - User guide for QA engineers; admin guide.
 - The acceptance checklist in GITLAB_SETUP.md B7.
+- **Files:** `deploy/{server.yml,Caddyfile,backup.sh,restore.sh}`, `.github/workflows/release.yml`, `docs/{USER_GUIDE,ADMIN_GUIDE}.md`, `tests/git_host/test_company_certificate.py`, `tests/operation/{test_server.py,server.yaml}`
+
+**Rules**
+- On a server, only Caddy has open ports. The key of its certificate is not in the workers, where unreviewed code runs.
+- `release.yml` publishes images only for tags `v*`. Every image has the version as its tag; there is no `latest`.
+- A restore first loads the backup into a new database, and swaps the two only if that worked. The old one is kept.
+- A reviewer who cannot be assigned in GitLab is only logged: the step still goes to review.
+
+**State:** everything is built and rehearsed with the local GitLab. The checklist B7 on the enterprise GitLab is open, since it needs access to it.
 
 **Done when:** the checklist passes. **Tag `v1.0.0`.**
 
 ---
 
 ## Acceptance checklist
-- [ ] A QA engineer signs in with GitHub and needs no GitLab account
-- [ ] An admin adds an environment, a product and a service without touching a file
-- [ ] The same suite runs against two environments with separate tokens
-- [ ] A generate run opens one MR per approved step and never continues without a merge
-- [ ] *Request changes* improves the existing work in the same MR
-- [ ] Merging in GitLab and in CAM Fullstack Testing have the same effect
-- [ ] Every result can be traced to a commit, an environment and a person
-- [ ] No secret appears in Git, logs, events, reports or API responses
+Shown by automated tests. GitHub's login is simulated in them, and GitLab is the local one or simulated.
+
+- [x] A QA engineer signs in with GitHub and needs no GitLab account
+- [x] An admin adds an environment, a product and a service without touching a file
+- [x] The same suite runs against two environments with separate tokens
+- [x] A generate run opens one MR per approved step and never continues without a merge
+- [x] *Request changes* improves the existing work in the same MR
+- [x] Merging in GitLab and in CAM Fullstack Testing have the same effect
+- [x] Every result can be traced to a commit, an environment and a person
+- [x] No secret appears in Git, logs, events, reports or API responses

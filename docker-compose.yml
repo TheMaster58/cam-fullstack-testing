@@ -84,7 +84,7 @@ services:
   # Only for development: docker compose --profile gitlab up -d gitlab (see docs/GITLAB_SETUP.md)
   gitlab:
     profiles: ["gitlab"]
-    image: gitlab/gitlab-ce:19.6.4-ce.0
+    image: gitlab/gitlab-ce:${GITLAB_CE:-19.6.4-ce.0}
     hostname: gitlab
     ports: ["127.0.0.1:8929:8929"]
     environment:

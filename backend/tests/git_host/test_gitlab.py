@@ -71,20 +71,50 @@ async def test_gitlab_deletes_the_branch_at_the_same_time() -> None:
     assert asked == 2
 
 
+OPEN = {
+    "iid": 3,
+    "state": "opened",
+    "title": "T",
+    "web_url": "u",
+    "source_branch": "new",
+    "target_branch": "main",
+    "sha": "a",
+    "draft": False,
+    "has_conflicts": False,
+    "detailed_merge_status": "mergeable",
+}
+
+
+@pytest.mark.parametrize(
+    ("approvals", "problem"),
+    [
+        (httpx.Response(200, json={"approvals_left": 2}), "Waiting for 2 approvals in GitLab"),
+        (httpx.Response(200, json={"approvals_left": 1}), "Waiting for 1 approval in GitLab"),
+        (httpx.Response(200, json={}), "Approvals are missing in GitLab"),
+        (httpx.Response(403), "Approvals are missing in GitLab"),
+    ],
+)
+async def test_approval_rules(approvals: httpx.Response, problem: str) -> None:
+    """Only paid versions of GitLab have them, so the local one cannot show this."""
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.method)
+        if request.url.path.endswith("/merge_requests/3/approvals"):
+            return approvals
+        return httpx.Response(
+            200, json=OPEN | {"detailed_merge_status": "not_approved", "commit": {"id": "a"}}
+        )
+
+    assert (await host(handler).get_mr(3)).problem == problem
+    with pytest.raises(GitHostError, match=problem):
+        await host(handler).merge(3, "M", "a")
+    assert "PUT" not in sent
+
+
 async def test_gitlab_does_not_know_a_new_branch_yet() -> None:
     asked = 0
-    mr = {
-        "iid": 3,
-        "state": "opened",
-        "title": "T",
-        "web_url": "u",
-        "source_branch": "new",
-        "target_branch": "main",
-        "sha": "a",
-        "draft": False,
-        "has_conflicts": False,
-        "detailed_merge_status": "mergeable",
-    }
+    mr = OPEN
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal asked
